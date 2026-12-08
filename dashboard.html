@@ -272,7 +272,7 @@
   </div>
 
   <script>
-    const state = { sec: "live", setups: [], rejectTarget: null, editMode: false };
+    const state = { sec: "live", setups: [], setupsById: {}, rejectTarget: null, editMode: false };
 
     function getFilters() {
       return {
@@ -281,6 +281,11 @@
         direction: document.getElementById("fDir").value,
         session: document.getElementById("fSession").value,
       };
+    }
+
+    function openEditRejectModal(setupId) {
+      const s = state.setupsById[setupId] || {};
+      openRejectModal(setupId, true, s.rejection_reason || "", s.additional_note || "");
     }
 
     function openRejectModal(setupId, isEdit = false, curReason = "", curNote = "") {
@@ -337,6 +342,8 @@
       });
 
       if (!filtered.length) return `<div class="card">No setups match this view yet.</div>`;
+      state.setupsById = {};
+      for (const s of filtered) state.setupsById[s.setup_id] = s;
       return `<div class="cards-grid">` + filtered.map((s) => {
         const stClass = s.decision_state === "ACCEPTED" ? "acc" : s.decision_state === "REJECTED" ? "rej" : "unrev";
         const dirClass = s.direction === "Long" ? "long" : "short";
@@ -373,7 +380,7 @@
                 <button class="reject" onclick="openRejectModal('${s.setup_id}', false)">Change to REJECT</button>
               ` : ""}
               ${s.decision_state === "REJECTED" ? `
-                <button onclick="openRejectModal('${s.setup_id}', true, ${JSON.stringify(s.rejection_reason || "")}, ${JSON.stringify(s.additional_note || "")})">Edit Reason</button>
+                <button onclick="openEditRejectModal('${s.setup_id}')">Edit Reason</button>
                 <button onclick="showAudit('${s.setup_id}')">Audit History</button>
               ` : ""}
             </div>
