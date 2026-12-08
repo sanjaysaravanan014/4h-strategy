@@ -817,20 +817,73 @@
       }
     }
 
-    function drawUserPosition(d) {
-      const c1 = pointToCoord(d.p1);
-      const c2 = pointToCoord(d.p2);
-      if (!c1 || !c2) return;
-      const risk = Math.abs(d.p1.price - d.p2.price);
-      const tpPrice = d.type === "long" ? d.p1.price + risk * 3 : d.p1.price - risk * 3;
-      const yTP = candleSeries.priceToCoordinate(tpPrice);
-      if (yTP === null) return;
+    function getPosGeometry(d) {
+      // Support both new {entry, sl, tp, t1, t2} and legacy {p1, p2}
+      const entry = d.entry ?? d.p1?.price;
+      const sl = d.sl ?? d.p2?.price;
+      const risk = Math.abs(entry - sl);
+      const tp = d.tp ?? (d.type === "long" ? entry + risk * 3 : entry - risk * 3);
+      const t1 = d.t1 ?? d.p1?.time;
+      const step = state.bars.length >= 2 ? state.bars[state.bars.length - 1].time - state.bars[state.bars.length - 2].time : 1800;
+      const t2 = d.t2 ?? Math.max(d.p2?.time || t1, t1 + step * 12);
+      return { entry, sl, tp, t1, t2 };
+    }
+
+    function drawUserPosition(d, showHandles = false) {
+      const g = getPosGeometry(d);
+      const c1 = pointToCoord({ time: g.t1, price: g.entry });
+      const c2 = pointToCoord({ time: g.t2, price: g.entry });
+      const ySL = candleSeries.priceToCoordinate(g.sl);
+      const yTP = candleSeries.priceToCoordinate(g.tp);
+      if (!c1 || !c2 || ySL === null || yTP === null) return null;
+
       const x1 = Math.min(c1.x, c2.x);
-      const x2 = Math.max(c1.x, c2.x, x1 + 70);
-      ctx.fillStyle = "rgba(41, 98, 255, 0.32)";
-      ctx.fillRect(x1, Math.min(c1.y, c2.y), x2 - x1, Math.abs(c2.y - c1.y));
-      ctx.fillStyle = "rgba(150, 155, 165, 0.24)";
-      ctx.fillRect(x1, Math.min(c1.y, yTP), x2 - x1, Math.abs(yTP - c1.y));
+      const x2 = Math.max(c1.x, c2.x, x1 + 48);
+      const yE = c1.y;
+
+      // TradingView-style TP (teal) and SL (red) zones
+      ctx.fillStyle = "rgba(8, 153, 129, 0.22)";
+      ctx.fillRect(x1, Math.min(yE, yTP), x2 - x1, Math.abs(yTP - yE));
+      ctx.fillStyle = "rgba(242, 54, 69, 0.24)";
+      ctx.fillRect(x1, Math.min(yE, ySL), x2 - x1, Math.abs(ySL - yE));
+
+      ctx.strokeStyle = "#787b86";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x1, yE);
+      ctx.lineTo(x2, yE);
+      ctx.stroke();
+
+      const risk = Math.abs(g.entry - g.sl);
+      const reward = Math.abs(g.tp - g.entry);
+      const rr = risk > 0 ? (reward / risk).toFixed(2) : "0.00";
+      ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+      ctx.fillStyle = "#131722";
+      if (state.theme === "dark") ctx.fillStyle = "#d1d4dc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(`R:R ${rr}`, (x1 + x2) / 2, Math.min(yTP, ySL, yE) - 3);
+
+      const handles = {
+        tp: { x: (x1 + x2) / 2, y: yTP },
+        sl: { x: (x1 + x2) / 2, y: ySL },
+        entry: { x: x1, y: yE },
+        width: { x: x2, y: yE },
+        box: { x1, x2, yMin: Math.min(yTP, ySL, yE), yMax: Math.max(yTP, ySL, yE) },
+      };
+
+      if (showHandles) {
+        for (const h of [handles.tp, handles.sl, handles.entry, handles.width]) {
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#2962ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      return handles;
     }
 
     function updateHud() {
@@ -958,7 +1011,7 @@
       }
       for (const d of allDrawings) {
         if (d.type === "fib") drawUserFib(d.p1, d.p2, fibColor);
-        else if (d.type === "long" || d.type === "short") drawUserPosition(d);
+        else if (d.type === "long" || d.type === "short") drawUserPosition(d, state.tool === "cursor");
         else if (d.type === "trend") {
           const c1 = pointToCoord(d.p1), c2 = pointToCoord(d.p2);
           if (c1 && c2) {
@@ -1186,7 +1239,21 @@
         list.push({ type: "hray", pt });
         saveUserDrawings(list);
         setTool("cursor");
-      } else if (["fib", "trend", "rect", "long", "short"].includes(state.tool)) {
+      } else if (state.tool === "long" || state.tool === "short") {
+        // TradingView-style 1-click placement with default 1:3 R:R + draggable handles
+        const highs = state.bars.slice(-60).map((b) => b.high);
+        const lows = state.bars.slice(-60).map((b) => b.low);
+        const span = highs.length ? Math.max(...highs) - Math.min(...lows) : pipUnit(state.pair) * 60;
+        const risk = Math.max(span * 0.14, pipUnit(state.pair) * 8);
+        const step = state.bars.length >= 2 ? state.bars[state.bars.length - 1].time - state.bars[state.bars.length - 2].time : 1800;
+        const entry = pt.price;
+        const sl = state.tool === "long" ? entry - risk : entry + risk;
+        const tp = state.tool === "long" ? entry + risk * 3 : entry - risk * 3;
+        const list = getUserDrawings();
+        list.push({ type: state.tool, entry, sl, tp, t1: pt.time, t2: pt.time + step * 12 });
+        saveUserDrawings(list);
+        setTool("cursor");
+      } else if (["fib", "trend", "rect"].includes(state.tool)) {
         if (!state.draft) state.draft = { type: state.tool, p1: pt };
         else {
           const list = getUserDrawings();
@@ -1208,6 +1275,61 @@
         inp.value = "";
         inp.focus();
       }
+    });
+
+    let posDrag = null;
+    chartWrap.addEventListener("mousedown", (ev) => {
+      if (state.tool !== "cursor" || ev.button !== 0) return;
+      const rect = chartEl.getBoundingClientRect();
+      const mx = ev.clientX - rect.left;
+      const my = ev.clientY - rect.top;
+      const list = getUserDrawings();
+      for (let i = list.length - 1; i >= 0; i--) {
+        const d = list[i];
+        if (d.type !== "long" && d.type !== "short") continue;
+        const g = getPosGeometry(d);
+        const c1 = pointToCoord({ time: g.t1, price: g.entry });
+        const c2 = pointToCoord({ time: g.t2, price: g.entry });
+        const ySL = candleSeries.priceToCoordinate(g.sl);
+        const yTP = candleSeries.priceToCoordinate(g.tp);
+        if (!c1 || !c2 || ySL === null || yTP === null) continue;
+        const x1 = Math.min(c1.x, c2.x);
+        const x2 = Math.max(c1.x, c2.x, x1 + 48);
+        const xm = (x1 + x2) / 2;
+        const near = (hx, hy) => Math.hypot(mx - hx, my - hy) <= 10;
+        let mode = null;
+        if (near(xm, yTP)) mode = "tp";
+        else if (near(xm, ySL)) mode = "sl";
+        else if (near(x1, c1.y)) mode = "entry";
+        else if (near(x2, c1.y)) mode = "width";
+        if (mode) {
+          ev.stopPropagation();
+          posDrag = { idx: i, mode, list };
+          d.entry = g.entry; d.sl = g.sl; d.tp = g.tp; d.t1 = g.t1; d.t2 = g.t2;
+          chart.applyOptions({ handleScroll: false, handleScale: false });
+          return;
+        }
+      }
+    }, true);
+
+    window.addEventListener("mousemove", (ev) => {
+      if (!posDrag) return;
+      const rect = chartEl.getBoundingClientRect();
+      const pt = coordToPoint(ev.clientX - rect.left, ev.clientY - rect.top);
+      if (!pt) return;
+      const d = posDrag.list[posDrag.idx];
+      if (posDrag.mode === "tp") d.tp = pt.price;
+      else if (posDrag.mode === "sl") d.sl = pt.price;
+      else if (posDrag.mode === "entry") d.entry = pt.price;
+      else if (posDrag.mode === "width") d.t2 = Math.max(d.t1 + 60, pt.time);
+      drawOverlay();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!posDrag) return;
+      saveUserDrawings(posDrag.list);
+      posDrag = null;
+      chart.applyOptions({ handleScroll: true, handleScale: true });
     });
 
     chartWrap.addEventListener("mousemove", (ev) => {
