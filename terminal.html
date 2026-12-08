@@ -455,6 +455,10 @@
         <button class="seg-btn" data-entry="0.75">0.75</button>
         <button class="seg-btn active" data-entry="0.81">0.81</button>
       </div>
+      <div class="seg-group" role="group" aria-label="Data Source">
+        <button class="seg-btn active" data-source="yahoo" title="Fast 24-pair Yahoo feed">Yahoo</button>
+        <button class="seg-btn" data-source="twelvedata" title="Clean Twelve Data FX feed for this pair">12Data</button>
+      </div>
     </div>
     <div class="actions">
       <span class="live-badge" title="Auto-updates candles every 15 seconds">
@@ -488,6 +492,10 @@
     <div class="set-row">
       <label for="gridChk">Chart Grid Lines</label>
       <input type="checkbox" id="gridChk" checked />
+    </div>
+    <div class="set-row" style="flex-direction:column;align-items:stretch;gap:4px">
+      <label for="tdKeyInput">Twelve Data API Key (free)</label>
+      <input class="search-box" type="password" id="tdKeyInput" placeholder="Paste Twelve Data key..." />
     </div>
   </div>
 
@@ -590,6 +598,8 @@
       pair: "EUR/USD",
       tf: "30m",
       entryLevel: savedPrefs.entryLevel || 0.81,
+      source: "yahoo",
+      tdKey: savedPrefs.tdKey || "",
       tab: "all",
       theme: savedPrefs.theme || "light",
       bullColor: savedPrefs.bullColor || "#2962ff",
@@ -1033,17 +1043,24 @@
       document.querySelectorAll("[data-tf]").forEach((b) => b.classList.toggle("active", b.dataset.tf === tf));
       renderWatchlist();
 
-      const cacheKey = `${pair}|${tf}`;
+      const cacheKey = `${state.source}|${pair}|${tf}`;
       let data = !forceFetch ? state.clientCache[cacheKey] : null;
-      if (!data || Date.now() - data.ts > 14000) {
+      const ttl = state.source === "twelvedata" ? 55000 : 14000;
+      if (!data || Date.now() - data.ts > ttl) {
         try {
-          const res = await fetch(`/api/candles?pair=${encodeURIComponent(pair)}&tf=${encodeURIComponent(tf)}`);
+          const headers = state.source === "twelvedata" && state.tdKey ? { "X-TD-Key": state.tdKey } : {};
+          const res = await fetch(
+            `/api/candles?pair=${encodeURIComponent(pair)}&tf=${encodeURIComponent(tf)}&source=${state.source}`,
+            { headers }
+          );
           data = await res.json();
           if (data.error) throw new Error(data.error);
           data.ts = Date.now();
           state.clientCache[cacheKey] = data;
-        } catch {
-          if (seq === state.loadSeq) document.getElementById("scanMeta").textContent = `Load error (${pair} ${tf})`;
+        } catch (err) {
+          if (seq === state.loadSeq) {
+            document.getElementById("scanMeta").textContent = err.message || `Load error (${pair} ${tf})`;
+          }
           return;
         }
       }
@@ -1319,6 +1336,25 @@
       savePrefs();
       applyVisualPrefs();
     });
+    const tdKeyInput = document.getElementById("tdKeyInput");
+    tdKeyInput.value = state.tdKey;
+    tdKeyInput.addEventListener("input", (e) => {
+      state.tdKey = e.target.value.trim();
+      localStorage.setItem(PREFS_KEY, JSON.stringify({
+        ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"),
+        tdKey: state.tdKey,
+      }));
+    });
+    document.querySelectorAll("[data-source]").forEach((btn) => btn.addEventListener("click", () => {
+      const nextSrc = btn.dataset.source;
+      if (nextSrc === "twelvedata" && !state.tdKey) {
+        document.getElementById("settingsPop").hidden = false;
+        tdKeyInput.focus();
+      }
+      state.source = nextSrc;
+      document.querySelectorAll("[data-source]").forEach((b) => b.classList.toggle("active", b === btn));
+      loadChart(state.pair, state.tf, true, false);
+    }));
     document.querySelectorAll("[data-tf]").forEach((btn) => btn.addEventListener("click", () => loadChart(state.pair, btn.dataset.tf, true, false)));
     document.querySelectorAll("[data-entry]").forEach((btn) => btn.addEventListener("click", () => {
       state.entryLevel = parseFloat(btn.dataset.entry);
@@ -1374,7 +1410,7 @@
     }).observe(chartEl);
 
     setInterval(() => {
-      if (!document.hidden) loadChart(state.pair, state.tf, false, true);
+      if (!document.hidden && state.source === "yahoo") loadChart(state.pair, state.tf, false, true);
     }, 15000);
 
     applyVisualPrefs();

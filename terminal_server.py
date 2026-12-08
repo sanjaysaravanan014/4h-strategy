@@ -91,6 +91,50 @@ def _bg_refresh(pair: str, tf: str) -> None:
             _REFRESHING.discard(key)
 
 
+def fetch_twelvedata_candles(pair: str, tf: str, api_key: str, max_bars: int = 220) -> list[fs.Candle]:
+    """Fetch clean Forex candles from Twelve Data for a single pair (60s RAM cache)."""
+    if not api_key:
+        raise ValueError("Missing Twelve Data API key. Set it in Settings (⚙) or TWELVEDATA_API_KEY.")
+
+    cache_key = (f"td:{pair}", tf)
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        hit = _CANDLE_CACHE.get(cache_key)
+        if hit and (now - hit[0]) < 60.0:
+            return hit[1][-max_bars:]
+
+    td_tf = {"30m": "30min", "1h": "1h", "4h": "4h"}[tf]
+    qs = urllib.parse.urlencode({
+        "symbol": pair,
+        "interval": td_tf,
+        "outputsize": str(max_bars),
+        "timezone": "UTC",
+        "apikey": api_key,
+    })
+    url = f"https://api.twelvedata.com/time_series?{qs}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    if data.get("status") == "error" or "values" not in data:
+        raise ValueError(data.get("message") or "Twelve Data error")
+
+    candles: list[fs.Candle] = []
+    for row in reversed(data["values"]):
+        dt = datetime.strptime(row["datetime"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        candles.append(fs.Candle(
+            int(dt.timestamp() * 1000),
+            float(row["open"]),
+            float(row["high"]),
+            float(row["low"]),
+            float(row["close"]),
+        ))
+
+    with _CACHE_LOCK:
+        _CANDLE_CACHE[cache_key] = (time.monotonic(), candles)
+    return candles[-max_bars:]
+
+
 def fetch_chart_candles(pair: str, tf: str, max_bars: int = 220, use_cache: bool = True) -> list[fs.Candle]:
     """Stale-while-revalidate candle fetch: instant (<1ms) whenever cached."""
     now = time.monotonic()
@@ -219,11 +263,16 @@ class TerminalHandler(BaseHTTPRequestHandler):
             qs = urllib.parse.parse_qs(parsed.query)
             pair = qs.get("pair", ["EUR/USD"])[0]
             tf = qs.get("tf", ["30m"])[0]
+            source = qs.get("source", ["yahoo"])[0]
             if pair not in fs.FOREX_PAIRS or tf not in ("30m", "1h", "4h"):
                 self._send_json({"error": "Invalid pair or timeframe"}, HTTPStatus.BAD_REQUEST)
                 return
             try:
-                candles = fetch_chart_candles(pair, tf)
+                if source == "twelvedata":
+                    td_key = (self.headers.get("X-TD-Key") or os.environ.get("TWELVEDATA_API_KEY", "")).strip()
+                    candles = fetch_twelvedata_candles(pair, tf, td_key)
+                else:
+                    candles = fetch_chart_candles(pair, tf)
                 by_sec: dict[int, dict] = {}
                 for c in candles:
                     t_sec = c.ts_ms // 1000
