@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+.env
 db/write_outbox.jsonl
 db/backups/
 

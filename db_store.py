@@ -19,6 +19,21 @@ SCHEMA_PATH = ROOT / "db" / "schema.sql"
 DEFAULT_OUTBOX = ROOT / "db" / "write_outbox.jsonl"
 DEFAULT_BACKUP_DIR = ROOT / "db" / "backups"
 
+
+def _load_dotenv() -> None:
+    env_file = ROOT / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_dotenv()
+
 VALID_TFS = {"4h", "1h", "30m"}
 VALID_DIRS = {"Long", "Short"}
 VALID_DECISIONS = {"ACCEPTED", "REJECTED"}
@@ -75,7 +90,7 @@ class SupabaseStore:
     def _connect(self) -> psycopg.Connection:
         if not self.dsn:
             raise RuntimeError("DATABASE_URL is not configured")
-        return psycopg.connect(self.dsn, row_factory=dict_row, connect_timeout=8)
+        return psycopg.connect(self.dsn, row_factory=dict_row, connect_timeout=8, prepare_threshold=None)
 
     def _with_retry(self, fn: Callable[[psycopg.Connection], Any], retries: int = 3) -> Any:
         delay = 0.4
