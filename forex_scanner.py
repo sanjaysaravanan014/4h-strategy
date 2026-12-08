@@ -109,9 +109,13 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             break
         h2 = candles[h2_idx].high
 
-        # Must sweep a real prior structural swing high (>= 4 bars apart, not choppy)
+        # Must sweep a real prior structural swing high with NO higher candle in between
         prior_highs = [i for i in p_highs[:idx_pos] if 4 <= h2_idx - i <= 45]
-        swept = [i for i in prior_highs if candles[i].high < h2]
+        swept = [
+            i for i in prior_highs
+            if candles[i].high < h2
+            and not any(candles[k].high >= h2 for k in range(i + 1, h2_idx))
+        ]
         if not swept:
             continue
         if any(candles[j].high > h2 for j in range(h2_idx + 1, len(candles))):
@@ -138,7 +142,7 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
         if (h2 - swing_low) / p_unit < 20.0:
             continue  # Skip tiny choppy ranges (< 20 pips)
-        if sl_low_idx - h2_idx > 18 or (len(candles) - 1 - sl_low_idx) > 22:
+        if sl_low_idx - h2_idx > 28 or (len(candles) - 1 - sl_low_idx) > 22:
             continue  # Skip slow/choppy legs or stale consolidation
 
         fib_50 = swing_low + 0.5 * (h2 - swing_low)
@@ -194,7 +198,11 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
         l2 = candles[l2_idx].low
 
         prior_lows = [i for i in p_lows[:idx_pos] if 4 <= l2_idx - i <= 45]
-        swept = [i for i in prior_lows if candles[i].low > l2]
+        swept = [
+            i for i in prior_lows
+            if candles[i].low > l2
+            and not any(candles[k].low <= l2 for k in range(i + 1, l2_idx))
+        ]
         if not swept:
             continue
         if any(candles[j].low < l2 for j in range(l2_idx + 1, len(candles))):
@@ -219,7 +227,7 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
         if (swing_high - l2) / p_unit < 20.0:
             continue  # Skip tiny choppy ranges (< 20 pips)
-        if sh_idx - l2_idx > 18 or (len(candles) - 1 - sh_idx) > 22:
+        if sh_idx - l2_idx > 28 or (len(candles) - 1 - sh_idx) > 22:
             continue  # Skip slow/choppy legs or stale consolidation
 
         fib_50 = swing_high - 0.5 * (swing_high - l2)

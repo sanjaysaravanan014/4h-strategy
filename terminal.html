@@ -21,6 +21,7 @@
       --active: #e3ecff;
       --fib-line: #787b86;
       --arrow-line: #131722;
+      --float-bg: #ffffff;
     }
     [data-theme="dark"] {
       --bg: #131722;
@@ -32,6 +33,7 @@
       --active: #293247;
       --fib-line: #9598a1;
       --arrow-line: #d1d4dc;
+      --float-bg: #1e222d;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
@@ -45,20 +47,20 @@
       overflow: hidden;
     }
     header {
-      height: 48px;
+      height: 46px;
       border-bottom: 1px solid var(--border);
       background: var(--panel);
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 12px;
-      gap: 10px;
+      gap: 8px;
       flex-shrink: 0;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-weight: 700;
       font-size: 14px;
     }
@@ -70,23 +72,23 @@
     .seg-group {
       display: flex;
       align-items: center;
-      gap: 3px;
+      gap: 2px;
       background: var(--bg);
-      padding: 3px;
+      padding: 2px;
       border-radius: 6px;
       border: 1px solid var(--border);
     }
     .seg-label {
       font-size: 11px;
       color: var(--muted);
-      padding: 0 6px;
+      padding: 0 5px;
       font-weight: 600;
     }
     .seg-btn {
       border: none;
       background: transparent;
       color: var(--muted);
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 4px;
       font-size: 12px;
       font-weight: 600;
@@ -99,7 +101,7 @@
     .actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     .live-badge {
       display: inline-flex;
@@ -123,7 +125,7 @@
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 600;
@@ -134,54 +136,25 @@
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 6px 10px;
+      padding: 5px 9px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
+    button.ghost.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--active);
+    }
     .workspace {
       flex: 1;
       display: grid;
-      grid-template-columns: 44px 1fr 340px;
+      grid-template-columns: 1fr 340px;
       min-height: 0;
     }
-    .draw-bar {
-      border-right: 1px solid var(--border);
-      background: var(--panel);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 8px 4px;
-      gap: 6px;
-    }
-    .tool-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1.1;
-    }
-    .tool-btn:hover { background: var(--hover); color: var(--text); }
-    .tool-btn.active {
-      background: var(--active);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    .tool-sep {
-      width: 24px;
-      height: 1px;
-      background: var(--border);
-      margin: 2px 0;
+    .workspace.sidebar-collapsed {
+      grid-template-columns: 1fr 0px;
     }
     .chart-wrap {
       position: relative;
@@ -198,6 +171,66 @@
       inset: 0;
       pointer-events: none;
       z-index: 5;
+    }
+    /* Movable TradingView-style Favorites Floating Toolbar */
+    .fav-bar {
+      position: absolute;
+      bottom: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--float-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 6px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+      user-select: none;
+    }
+    .fav-grip {
+      cursor: grab;
+      color: var(--muted);
+      padding: 4px 5px;
+      font-size: 13px;
+      letter-spacing: -1px;
+    }
+    .fav-grip:active { cursor: grabbing; }
+    .fav-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .fav-btn:hover { background: var(--hover); }
+    .fav-btn.active {
+      background: var(--active);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .fav-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .fav-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 3px;
     }
     .hud {
       position: absolute;
@@ -229,10 +262,10 @@
     .hud-label { color: var(--muted); font-size: 11px; }
     .draw-hint {
       position: absolute;
-      bottom: 34px;
-      left: 12px;
+      top: 10px;
+      right: 76px;
       z-index: 12;
-      background: var(--panel);
+      background: var(--float-bg);
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 5px 10px;
@@ -243,8 +276,8 @@
     }
     .text-pop {
       position: absolute;
-      z-index: 20;
-      background: var(--panel);
+      z-index: 22;
+      background: var(--float-bg);
       border: 1px solid var(--accent);
       border-radius: 6px;
       padding: 6px;
@@ -261,6 +294,28 @@
       color: var(--text);
       font-size: 12px;
     }
+    .settings-pop {
+      position: absolute;
+      top: 52px;
+      right: 12px;
+      z-index: 30;
+      width: 260px;
+      background: var(--float-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .set-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
     aside {
       border-left: 1px solid var(--border);
       background: var(--panel);
@@ -268,6 +323,11 @@
       flex-direction: column;
       min-height: 0;
       width: 340px;
+      overflow: hidden;
+    }
+    .workspace.sidebar-collapsed aside {
+      width: 0;
+      border-left: none;
     }
     .sidebar-top {
       padding: 10px;
@@ -297,14 +357,30 @@
       border-color: var(--accent);
       color: #fff;
     }
+    .search-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
     .search-box {
-      width: 100%;
+      flex: 1;
       padding: 6px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--bg);
       color: var(--text);
       font-size: 12px;
+    }
+    .clear-stars-btn {
+      border: 1px solid var(--red);
+      background: rgba(242, 54, 69, 0.1);
+      color: var(--red);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
     }
     .list-scroll {
       flex: 1;
@@ -386,21 +462,36 @@
       </span>
       <button class="primary" id="scanBtn">Scan 24 Pairs</button>
       <button class="ghost" id="fitBtn">Reset View</button>
-      <button class="ghost" id="themeBtn">Dark Mode</button>
+      <button class="ghost" id="settingsBtn" title="Customize Chart">⚙</button>
+      <button class="ghost active" id="toggleSidebarBtn" title="Minimize / Expand Watchlist">◫ Watchlist</button>
     </div>
   </header>
 
-  <main class="workspace">
-    <nav class="draw-bar" aria-label="Drawing Tools">
-      <button class="tool-btn active" data-tool="cursor" title="Cursor (Esc)">&#x271B;<span>Move</span></button>
-      <button class="tool-btn" data-tool="fib" title="Fib Retracement (2 clicks)">&#x2630;<span>Fib</span></button>
-      <button class="tool-btn" data-tool="path" title="Path (Click points, dbl-click or Enter to finish)">&#x27B0;<span>Path</span></button>
-      <button class="tool-btn" data-tool="text" title="Text label (Click chart)">T<span>Text</span></button>
-      <div class="tool-sep"></div>
-      <button class="tool-btn" id="undoDrawBtn" title="Undo last drawing">&#x21B6;<span>Undo</span></button>
-      <button class="tool-btn" id="clearDrawBtn" title="Clear all my drawings on this chart">&#x2715;<span>Clear</span></button>
-    </nav>
+  <div class="settings-pop" id="settingsPop" hidden>
+    <strong>Customize Terminal</strong>
+    <div class="set-row">
+      <span>Theme</span>
+      <button class="ghost" id="themeBtn">Dark Mode</button>
+    </div>
+    <div class="set-row">
+      <span>Bullish Candle</span>
+      <input type="color" id="bullColor" value="#2962ff" />
+    </div>
+    <div class="set-row">
+      <span>Bearish Candle</span>
+      <input type="color" id="bearColor" value="#131722" />
+    </div>
+    <div class="set-row">
+      <label for="autoOverlayChk">Auto Strategy Markings</label>
+      <input type="checkbox" id="autoOverlayChk" checked />
+    </div>
+    <div class="set-row">
+      <label for="gridChk">Chart Grid Lines</label>
+      <input type="checkbox" id="gridChk" checked />
+    </div>
+  </div>
 
+  <main class="workspace" id="workspace">
     <section class="chart-wrap" id="chartWrap">
       <div class="hud" id="hud" hidden></div>
       <div class="draw-hint" id="drawHint" hidden></div>
@@ -408,6 +499,50 @@
         <input type="text" id="textInput" placeholder="Label text..." />
         <button class="primary" id="textOkBtn">Add</button>
       </div>
+
+      <!-- Movable TradingView-style Favorites Toolbar -->
+      <div class="fav-bar" id="favBar">
+        <span class="fav-grip" id="favGrip" title="Drag toolbar">⋮⋮</span>
+        <button class="fav-btn active" data-tool="cursor" title="Cursor (Esc)">
+          <svg viewBox="0 0 24 24"><path d="M5 3l14 9-6 2-3 6z"/></svg>
+        </button>
+        <button class="fav-btn" id="magnetBtn" title="Magnet Mode (Snap to OHLC)">
+          <svg viewBox="0 0 24 24"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M6 8h3M15 8h3"/></svg>
+        </button>
+        <div class="fav-sep"></div>
+        <button class="fav-btn" data-tool="trend" title="Trendline">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5L17.5 6.5"/></svg>
+        </button>
+        <button class="fav-btn" data-tool="hray" title="Horizontal Ray">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><path d="M7 12h14"/></svg>
+        </button>
+        <button class="fav-btn" data-tool="rect" title="Rectangle">
+          <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>
+        </button>
+        <button class="fav-btn" data-tool="long" title="Long Position (Click Entry, then SL)">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><text x="9" y="15" font-size="9" stroke="none" fill="currentColor">L</text></svg>
+        </button>
+        <button class="fav-btn" data-tool="short" title="Short Position (Click Entry, then SL)">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><text x="9" y="15" font-size="9" stroke="none" fill="currentColor">S</text></svg>
+        </button>
+        <button class="fav-btn" data-tool="path" title="Path (Multi-click, dbl-click/Enter)">
+          <svg viewBox="0 0 24 24"><circle cx="4" cy="17" r="1.5"/><circle cx="10" cy="9" r="1.5"/><circle cx="15" cy="14" r="1.5"/><path d="M5 16l4-6 5 4 5-7"/></svg>
+        </button>
+        <button class="fav-btn" data-tool="text" title="Text Label">
+          <svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>
+        </button>
+        <button class="fav-btn" data-tool="fib" title="Fib Retracement (2 clicks)">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+        </button>
+        <div class="fav-sep"></div>
+        <button class="fav-btn" id="undoDrawBtn" title="Undo last drawing">
+          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg>
+        </button>
+        <button class="fav-btn" id="clearDrawBtn" title="Clear my drawings on this chart">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+        </button>
+      </div>
+
       <div id="chart"></div>
       <canvas id="overlay"></canvas>
     </section>
@@ -421,7 +556,10 @@
           <button class="tab-btn" data-tab="30m">30m (<span id="c30m">0</span>)</button>
           <button class="tab-btn" data-tab="starred">★ (<span id="starCount">0</span>)</button>
         </div>
-        <input class="search-box" id="searchInput" type="search" placeholder="Filter pair... (Space = Next pair)" />
+        <div class="search-row">
+          <input class="search-box" id="searchInput" type="search" placeholder="Filter pair... (Space = Next)" />
+          <button class="clear-stars-btn" id="clearStarsBtn" hidden title="Remove all starred pairs">Clear ★</button>
+        </div>
       </div>
       <div class="list-scroll">
         <table>
@@ -444,13 +582,21 @@
   </main>
 
   <script>
-    const STORAGE_KEY = "fx_user_drawings_v1";
+    const STORAGE_KEY = "fx_user_drawings_v2";
+    const PREFS_KEY = "fx_terminal_prefs_v1";
+    const savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+
     const state = {
       pair: "EUR/USD",
       tf: "30m",
-      entryLevel: 0.81,
+      entryLevel: savedPrefs.entryLevel || 0.81,
       tab: "all",
-      theme: "light",
+      theme: savedPrefs.theme || "light",
+      bullColor: savedPrefs.bullColor || "#2962ff",
+      bearColor: savedPrefs.bearColor || "#131722",
+      autoOverlay: savedPrefs.autoOverlay !== false,
+      showGrid: savedPrefs.showGrid !== false,
+      magnet: !!savedPrefs.magnet,
       pairs: [],
       setups: [],
       starred: [],
@@ -482,22 +628,60 @@
     });
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: "#2962ff",
-      downColor: "#131722",
-      borderUpColor: "#2962ff",
-      borderDownColor: "#131722",
-      wickUpColor: "#2962ff",
-      wickDownColor: "#131722",
+      upColor: state.bullColor,
+      downColor: state.bearColor,
+      borderUpColor: state.bullColor,
+      borderDownColor: state.bearColor,
+      wickUpColor: state.bullColor,
+      wickDownColor: state.bearColor,
     });
 
-    function chartKey() {
-      return `${state.pair}|${state.tf}`;
+    function savePrefs() {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({
+        entryLevel: state.entryLevel,
+        theme: state.theme,
+        bullColor: state.bullColor,
+        bearColor: state.bearColor,
+        autoOverlay: state.autoOverlay,
+        showGrid: state.showGrid,
+        magnet: state.magnet,
+      }));
     }
 
-    function getUserDrawings() {
-      return state.drawingsByKey[chartKey()] || [];
+    function applyVisualPrefs() {
+      const dark = state.theme === "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      const gridColor = state.showGrid ? (dark ? "#1e222d" : "#f0f3fa") : "transparent";
+      chart.applyOptions({
+        layout: {
+          background: { color: dark ? "#131722" : "#ffffff" },
+          textColor: dark ? "#d1d4dc" : "#131722",
+        },
+        grid: { vertLines: { color: gridColor }, horzLines: { color: gridColor } },
+        rightPriceScale: { borderColor: dark ? "#2a2e39" : "#e0e3eb" },
+        timeScale: { borderColor: dark ? "#2a2e39" : "#e0e3eb" },
+      });
+      candleSeries.applyOptions({
+        upColor: state.bullColor,
+        downColor: state.bearColor,
+        borderUpColor: state.bullColor,
+        borderDownColor: state.bearColor,
+        wickUpColor: state.bullColor,
+        wickDownColor: state.bearColor,
+      });
+      document.getElementById("themeBtn").textContent = dark ? "Light Mode" : "Dark Mode";
+      document.getElementById("bullColor").value = state.bullColor;
+      document.getElementById("bearColor").value = state.bearColor;
+      document.getElementById("autoOverlayChk").checked = state.autoOverlay;
+      document.getElementById("gridChk").checked = state.showGrid;
+      document.getElementById("magnetBtn").classList.toggle("active", state.magnet);
+      document.querySelectorAll("[data-entry]").forEach((b) => b.classList.toggle("active", parseFloat(b.dataset.entry) === state.entryLevel));
+      updateHud();
+      drawOverlay();
     }
 
+    function chartKey() { return `${state.pair}|${state.tf}`; }
+    function getUserDrawings() { return state.drawingsByKey[chartKey()] || []; }
     function saveUserDrawings(list) {
       state.drawingsByKey[chartKey()] = list;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.drawingsByKey));
@@ -511,14 +695,18 @@
       document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === tool));
       chartWrap.classList.toggle("drawing", tool !== "cursor");
       const hint = document.getElementById("drawHint");
-      if (tool === "fib") {
-        hint.textContent = "Fib: Click start (1) then end (0) • Esc to cancel";
-        hint.hidden = false;
-      } else if (tool === "path") {
-        hint.textContent = "Path: Click points • Double-click or Enter to finish";
-        hint.hidden = false;
-      } else if (tool === "text") {
-        hint.textContent = "Text: Click anywhere on chart to place label";
+      const hints = {
+        fib: "Fib: Click start (1) then end (0)",
+        trend: "Trendline: Click 2 points",
+        hray: "Horizontal Ray: Click level",
+        rect: "Rectangle: Click 2 corners",
+        long: "Long Position: Click Entry, then SL",
+        short: "Short Position: Click Entry, then SL",
+        path: "Path: Click points • Double-click or Enter",
+        text: "Text: Click chart to place label",
+      };
+      if (hints[tool]) {
+        hint.textContent = hints[tool];
         hint.hidden = false;
       } else {
         hint.hidden = true;
@@ -537,8 +725,30 @@
         else if (idx >= state.bars.length) time = state.bars[lastIdx].time + (idx - lastIdx) * step;
         else time = state.bars[0].time + idx * step;
       }
-      const price = candleSeries.coordinateToPrice(y);
+      let price = candleSeries.coordinateToPrice(y);
       if (time === null || price === null) return null;
+
+      // Magnet mode: snap to nearest OHLC of nearest candle
+      if (state.magnet && state.bars.length) {
+        let bestBar = state.bars[0];
+        let bestDt = Math.abs(bestBar.time - time);
+        for (const b of state.bars) {
+          const dt = Math.abs(b.time - time);
+          if (dt < bestDt) { bestDt = dt; bestBar = b; }
+        }
+        const ohlc = [bestBar.high, bestBar.low, bestBar.open, bestBar.close];
+        let snapPrice = price;
+        let minDy = 26;
+        for (const p of ohlc) {
+          const py = candleSeries.priceToCoordinate(p);
+          if (py !== null && Math.abs(py - y) < minDy) {
+            minDy = Math.abs(py - y);
+            snapPrice = p;
+          }
+        }
+        time = bestBar.time;
+        price = snapPrice;
+      }
       return { time, price };
     }
 
@@ -556,52 +766,17 @@
       return { x, y };
     }
 
-    function pipUnit(pair) {
-      return pair.endsWith("JPY") ? 0.01 : 0.0001;
-    }
-
-    function computeEntry(setup) {
-      return setup.tp_000 + state.entryLevel * (setup.sl_100 - setup.tp_000);
-    }
-
-    function computeDistancePips(setup) {
-      return (Math.abs(computeEntry(setup) - setup.last_price) / pipUnit(setup.pair)).toFixed(1);
-    }
-
-    function applyTheme(theme) {
-      state.theme = theme;
-      document.documentElement.setAttribute("data-theme", theme);
-      const dark = theme === "dark";
-      chart.applyOptions({
-        layout: {
-          background: { color: dark ? "#131722" : "#ffffff" },
-          textColor: dark ? "#d1d4dc" : "#131722",
-        },
-        grid: {
-          vertLines: { color: dark ? "#1e222d" : "#f0f3fa" },
-          horzLines: { color: dark ? "#1e222d" : "#f0f3fa" },
-        },
-        rightPriceScale: { borderColor: dark ? "#2a2e39" : "#e0e3eb" },
-        timeScale: { borderColor: dark ? "#2a2e39" : "#e0e3eb" },
-      });
-      candleSeries.applyOptions({
-        downColor: dark ? "#d1d4dc" : "#131722",
-        borderDownColor: dark ? "#d1d4dc" : "#131722",
-        wickDownColor: dark ? "#d1d4dc" : "#131722",
-      });
-      document.getElementById("themeBtn").textContent = dark ? "Light Mode" : "Dark Mode";
-      drawOverlay();
-    }
+    function pipUnit(pair) { return pair.endsWith("JPY") ? 0.01 : 0.0001; }
+    function computeEntry(s) { return s.tp_000 + state.entryLevel * (s.sl_100 - s.tp_000); }
+    function computeDistancePips(s) { return (Math.abs(computeEntry(s) - s.last_price) / pipUnit(s.pair)).toFixed(1); }
 
     function drawArrow(x1, y1, x2, y2, color) {
       ctx.strokeStyle = color;
-      ctx.fillStyle = color;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
-
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const head = 6;
       ctx.beginPath();
@@ -618,7 +793,6 @@
       if (!c1 || !c2) return;
       const x1 = Math.min(c1.x, c2.x);
       const x2 = Math.max(c1.x, c2.x, x1 + 40);
-
       const ratios = [
         { r: 1, label: "1", color: fibColor },
         { r: 0.81, label: "0.81", color: "#2962ff" },
@@ -629,10 +803,8 @@
       ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "bottom";
-
       for (const lv of ratios) {
-        const price = p2.price + lv.r * (p1.price - p2.price);
-        const y = candleSeries.priceToCoordinate(price);
+        const y = candleSeries.priceToCoordinate(p2.price + lv.r * (p1.price - p2.price));
         if (y === null) continue;
         ctx.strokeStyle = lv.color;
         ctx.fillStyle = lv.color;
@@ -645,10 +817,26 @@
       }
     }
 
+    function drawUserPosition(d) {
+      const c1 = pointToCoord(d.p1);
+      const c2 = pointToCoord(d.p2);
+      if (!c1 || !c2) return;
+      const risk = Math.abs(d.p1.price - d.p2.price);
+      const tpPrice = d.type === "long" ? d.p1.price + risk * 3 : d.p1.price - risk * 3;
+      const yTP = candleSeries.priceToCoordinate(tpPrice);
+      if (yTP === null) return;
+      const x1 = Math.min(c1.x, c2.x);
+      const x2 = Math.max(c1.x, c2.x, x1 + 70);
+      ctx.fillStyle = "rgba(41, 98, 255, 0.32)";
+      ctx.fillRect(x1, Math.min(c1.y, c2.y), x2 - x1, Math.abs(c2.y - c1.y));
+      ctx.fillStyle = "rgba(150, 155, 165, 0.24)";
+      ctx.fillRect(x1, Math.min(c1.y, yTP), x2 - x1, Math.abs(yTP - c1.y));
+    }
+
     function updateHud() {
       const hud = document.getElementById("hud");
       const s = state.activeSetup;
-      if (!s || !state.bars.length) {
+      if (!state.autoOverlay || !s || !state.bars.length) {
         hud.hidden = true;
         return;
       }
@@ -696,7 +884,7 @@
 
       // Auto-strategy overlay
       const s = state.activeSetup;
-      if (s && state.bars.length) {
+      if (state.autoOverlay && s && state.bars.length) {
         const lastBarTime = state.bars[state.bars.length - 1].time;
         const lqT1 = Math.floor(s.lq_grab_ts / 1000);
         const swT = Math.floor(s.swing_extreme_ts / 1000);
@@ -713,9 +901,7 @@
         const yLq = candleSeries.priceToCoordinate(s.lq_grab_level);
         const yBos = candleSeries.priceToCoordinate(s.bos_level);
 
-        if (xLq1 !== null && xSw !== null && yLq !== null && xSw > xLq1) {
-          drawArrow(xLq1, yLq, xSw, yLq, arrowColor);
-        }
+        if (xLq1 !== null && xSw !== null && yLq !== null && xSw > xLq1) drawArrow(xLq1, yLq, xSw, yLq, arrowColor);
         if (xBos2 !== null && yBos !== null) {
           const bosX1 = xLq1 !== null ? xLq1 : xBos2 - 60;
           if (xBos2 > bosX1) drawArrow(bosX1, yBos, xBos2, yBos, arrowColor);
@@ -730,7 +916,6 @@
 
           ctx.fillStyle = "rgba(41, 98, 255, 0.34)";
           ctx.fillRect(boxX1, Math.min(yEntry, ySL), boxX2 - boxX1, Math.abs(ySL - yEntry));
-
           ctx.fillStyle = "rgba(150, 155, 165, 0.24)";
           ctx.fillRect(boxX1, Math.min(yEntry, yTP), boxX2 - boxX1, Math.abs(yTP - yEntry));
 
@@ -755,7 +940,6 @@
           ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
           ctx.textAlign = "left";
           ctx.textBaseline = "bottom";
-
           for (const f of fibs) {
             ctx.beginPath();
             ctx.moveTo(x1, f.y);
@@ -766,10 +950,44 @@
         }
       }
 
-      // User drawings (Fib, Path, Text)
-      for (const d of getUserDrawings()) {
-        if (d.type === "fib") {
-          drawUserFib(d.p1, d.p2, fibColor);
+      // User drawings
+      const allDrawings = [...getUserDrawings()];
+      if (state.draft && state.hoverPt) {
+        if (state.draft.type === "path") allDrawings.push({ type: "path", pts: [...state.draft.pts, state.hoverPt] });
+        else allDrawings.push({ ...state.draft, p2: state.hoverPt });
+      }
+      for (const d of allDrawings) {
+        if (d.type === "fib") drawUserFib(d.p1, d.p2, fibColor);
+        else if (d.type === "long" || d.type === "short") drawUserPosition(d);
+        else if (d.type === "trend") {
+          const c1 = pointToCoord(d.p1), c2 = pointToCoord(d.p2);
+          if (c1 && c2) {
+            ctx.strokeStyle = "#2962ff";
+            ctx.lineWidth = 1.75;
+            ctx.beginPath();
+            ctx.moveTo(c1.x, c1.y);
+            ctx.lineTo(c2.x, c2.y);
+            ctx.stroke();
+          }
+        } else if (d.type === "hray") {
+          const c = pointToCoord(d.pt);
+          if (c) {
+            ctx.strokeStyle = "#2962ff";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(c.x, c.y);
+            ctx.lineTo(plotMaxX, c.y);
+            ctx.stroke();
+          }
+        } else if (d.type === "rect") {
+          const c1 = pointToCoord(d.p1), c2 = pointToCoord(d.p2);
+          if (c1 && c2) {
+            ctx.fillStyle = "rgba(41, 98, 255, 0.14)";
+            ctx.strokeStyle = "#2962ff";
+            ctx.lineWidth = 1.25;
+            ctx.fillRect(Math.min(c1.x, c2.x), Math.min(c1.y, c2.y), Math.abs(c2.x - c1.x), Math.abs(c2.y - c1.y));
+            ctx.strokeRect(Math.min(c1.x, c2.x), Math.min(c1.y, c2.y), Math.abs(c2.x - c1.x), Math.abs(c2.y - c1.y));
+          }
         } else if (d.type === "path" && d.pts.length >= 2) {
           const coords = d.pts.map(pointToCoord).filter(Boolean);
           if (coords.length >= 2) {
@@ -779,13 +997,7 @@
             ctx.moveTo(coords[0].x, coords[0].y);
             for (let i = 1; i < coords.length; i++) ctx.lineTo(coords[i].x, coords[i].y);
             ctx.stroke();
-            drawArrow(
-              coords[coords.length - 2].x,
-              coords[coords.length - 2].y,
-              coords[coords.length - 1].x,
-              coords[coords.length - 1].y,
-              "#2962ff"
-            );
+            drawArrow(coords[coords.length - 2].x, coords[coords.length - 2].y, coords[coords.length - 1].x, coords[coords.length - 1].y, "#2962ff");
           }
         } else if (d.type === "text") {
           const c = pointToCoord(d.pt);
@@ -799,20 +1011,14 @@
         }
       }
 
-      // In-progress drawing preview
-      if (state.draft && state.hoverPt) {
-        if (state.draft.type === "fib") {
-          drawUserFib(state.draft.p1, state.hoverPt, fibColor);
-        } else if (state.draft.type === "path" && state.draft.pts.length >= 1) {
-          const coords = [...state.draft.pts, state.hoverPt].map(pointToCoord).filter(Boolean);
-          if (coords.length >= 2) {
-            ctx.strokeStyle = "#2962ff";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(coords[0].x, coords[0].y);
-            for (let i = 1; i < coords.length; i++) ctx.lineTo(coords[i].x, coords[i].y);
-            ctx.stroke();
-          }
+      // Magnet snap indicator
+      if (state.magnet && state.hoverPt && state.tool !== "cursor") {
+        const c = pointToCoord(state.hoverPt);
+        if (c) {
+          ctx.fillStyle = "#2962ff";
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }
@@ -824,9 +1030,7 @@
       state.draft = null;
       document.getElementById("textPop").hidden = true;
       document.getElementById("activePairLabel").textContent = pair;
-      document.querySelectorAll("[data-tf]").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tf === tf);
-      });
+      document.querySelectorAll("[data-tf]").forEach((b) => b.classList.toggle("active", b.dataset.tf === tf));
       renderWatchlist();
 
       const cacheKey = `${pair}|${tf}`;
@@ -838,10 +1042,8 @@
           if (data.error) throw new Error(data.error);
           data.ts = Date.now();
           state.clientCache[cacheKey] = data;
-        } catch (err) {
-          if (seq === state.loadSeq) {
-            document.getElementById("scanMeta").textContent = `Load error (${pair} ${tf})`;
-          }
+        } catch {
+          if (seq === state.loadSeq) document.getElementById("scanMeta").textContent = `Load error (${pair} ${tf})`;
           return;
         }
       }
@@ -849,8 +1051,7 @@
 
       state.bars = data.bars || [];
       state.precision = data.precision || 5;
-      state.activeSetup =
-        (data.setups || []).find((s) => s.status === "Pending @ 0.81") || (data.setups || [])[0] || null;
+      state.activeSetup = (data.setups || []).find((s) => s.status === "Pending @ 0.81") || (data.setups || [])[0] || null;
 
       candleSeries.applyOptions({
         priceFormat: { type: "price", precision: state.precision, minMove: 1 / 10 ** state.precision },
@@ -863,7 +1064,6 @@
       updateHud();
       requestAnimationFrame(drawOverlay);
 
-      // Prefetch next pair in active watchlist
       if (state.visibleRows.length > 1) {
         const idx = state.visibleRows.findIndex((r) => r.pair === pair);
         if (idx >= 0) {
@@ -873,16 +1073,19 @@
           if (!state.clientCache[nxtKey] || Date.now() - state.clientCache[nxtKey].ts > 14000) {
             fetch(`/api/candles?pair=${encodeURIComponent(nxt.pair)}&tf=${encodeURIComponent(nxtTf)}`)
               .then((r) => r.json())
-              .then((d) => {
-                if (!d.error) {
-                  d.ts = Date.now();
-                  state.clientCache[nxtKey] = d;
-                }
-              })
+              .then((d) => { if (!d.error) { d.ts = Date.now(); state.clientCache[nxtKey] = d; } })
               .catch(() => {});
           }
         }
       }
+    }
+
+    async function saveStarredToServer() {
+      await fetch("/api/shortlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shortlist: state.starred }),
+      });
     }
 
     async function toggleStar(pair, ev) {
@@ -891,11 +1094,7 @@
       if (idx >= 0) state.starred.splice(idx, 1);
       else state.starred.push(pair);
       renderWatchlist();
-      await fetch("/api/shortlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shortlist: state.starred }),
-      });
+      await saveStarredToServer();
     }
 
     function bestSetup(pair, tfFilter = null) {
@@ -913,66 +1112,45 @@
     }
 
     function renderWatchlist() {
-      const s4h = pendingByTf("4h");
-      const s1h = pendingByTf("1h");
-      const s30m = pendingByTf("30m");
-
+      const s4h = pendingByTf("4h"), s1h = pendingByTf("1h"), s30m = pendingByTf("30m");
       document.getElementById("allCount").textContent = state.pairs.length;
       document.getElementById("c4h").textContent = s4h.length;
       document.getElementById("c1h").textContent = s1h.length;
       document.getElementById("c30m").textContent = s30m.length;
       document.getElementById("starCount").textContent = state.starred.length;
+      document.getElementById("clearStarsBtn").hidden = state.tab !== "starred" || state.starred.length === 0;
 
       let rows = [];
-      if (state.tab === "all") {
-        rows = state.pairs.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
-      } else if (state.tab === "4h") {
-        rows = s4h.map((s) => ({ pair: s.pair, setup: s, targetTf: "4h" }));
-      } else if (state.tab === "1h") {
-        rows = s1h.map((s) => ({ pair: s.pair, setup: s, targetTf: "1h" }));
-      } else if (state.tab === "30m") {
-        rows = s30m.map((s) => ({ pair: s.pair, setup: s, targetTf: "30m" }));
-      } else {
-        rows = state.starred.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
-      }
+      if (state.tab === "all") rows = state.pairs.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
+      else if (state.tab === "4h") rows = s4h.map((s) => ({ pair: s.pair, setup: s, targetTf: "4h" }));
+      else if (state.tab === "1h") rows = s1h.map((s) => ({ pair: s.pair, setup: s, targetTf: "1h" }));
+      else if (state.tab === "30m") rows = s30m.map((s) => ({ pair: s.pair, setup: s, targetTf: "30m" }));
+      else rows = state.starred.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
 
       const q = state.search.trim().toUpperCase();
       if (q) rows = rows.filter((r) => r.pair.includes(q));
       state.visibleRows = rows;
 
       const tbody = document.getElementById("watchlistBody");
-      tbody.innerHTML = rows
-        .map(({ pair, setup, targetTf }) => {
-          const isStarred = state.starred.includes(pair);
-          const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
-          const selected = pair === state.pair && rowTf === state.tf;
-          const dirPill = setup
-            ? `<span class="pill ${setup.direction === "Long" ? "long" : "short"}">${setup.direction}</span>`
-            : `<span style="color:var(--muted)">—</span>`;
-          const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : "";
-          const info = setup
-            ? `${computeEntry(setup).toFixed(pair.endsWith("JPY") ? 3 : 5)}<br><span style="color:var(--muted);font-size:10px">${computeDistancePips(setup)}p</span>`
-            : "—";
-          return `
-            <tr class="${selected ? "selected" : ""}" data-pair="${pair}" data-tf="${rowTf}">
-              <td>
-                <button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}" title="Star pair">★</button>
-                <strong>${pair}</strong>
-              </td>
-              <td>${tfPill}</td>
-              <td>${dirPill}</td>
-              <td>${info}</td>
-            </tr>
-          `;
-        })
-        .join("");
+      tbody.innerHTML = rows.map(({ pair, setup, targetTf }) => {
+        const isStarred = state.starred.includes(pair);
+        const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
+        const selected = pair === state.pair && rowTf === state.tf;
+        const dirPill = setup ? `<span class="pill ${setup.direction === "Long" ? "long" : "short"}">${setup.direction}</span>` : `<span style="color:var(--muted)">—</span>`;
+        const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : "";
+        const info = setup ? `${computeEntry(setup).toFixed(pair.endsWith("JPY") ? 3 : 5)}<br><span style="color:var(--muted);font-size:10px">${computeDistancePips(setup)}p</span>` : "—";
+        return `
+          <tr class="${selected ? "selected" : ""}" data-pair="${pair}" data-tf="${rowTf}">
+            <td><button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}" title="Star pair">★</button><strong>${pair}</strong></td>
+            <td>${tfPill}</td>
+            <td>${dirPill}</td>
+            <td>${info}</td>
+          </tr>
+        `;
+      }).join("");
 
-      tbody.querySelectorAll("tr").forEach((tr) => {
-        tr.addEventListener("click", () => loadChart(tr.dataset.pair, tr.dataset.tf, true));
-      });
-      tbody.querySelectorAll("[data-star]").forEach((btn) => {
-        btn.addEventListener("click", (ev) => toggleStar(btn.dataset.star, ev));
-      });
+      tbody.querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => loadChart(tr.dataset.pair, tr.dataset.tf, true)));
+      tbody.querySelectorAll("[data-star]").forEach((btn) => btn.addEventListener("click", (ev) => toggleStar(btn.dataset.star, ev)));
     }
 
     async function runScan(fresh = false) {
@@ -985,13 +1163,10 @@
         state.pairs = data.pairs || [];
         state.setups = data.setups || [];
         if (fresh) state.clientCache = {};
-        if (!state.starred.length && Array.isArray(data.shortlist)) {
-          state.starred = data.shortlist;
-        }
+        if (!state.starred.length && Array.isArray(data.shortlist)) state.starred = data.shortlist;
         const dt = data.generated_utc ? new Date(data.generated_utc).toLocaleTimeString() : "now";
         document.getElementById("scanMeta").textContent = `${state.setups.length} setups • ${dt}`;
         renderWatchlist();
-
         const first = bestSetup(state.pair) || state.setups[0];
         await loadChart(first ? first.pair : "EUR/USD", first ? first.timeframe : "30m", true);
       } finally {
@@ -1006,12 +1181,16 @@
       const pt = coordToPoint(param.point.x, param.point.y);
       if (!pt) return;
 
-      if (state.tool === "fib") {
-        if (!state.draft) {
-          state.draft = { type: "fib", p1: pt };
-        } else {
+      if (state.tool === "hray") {
+        const list = getUserDrawings();
+        list.push({ type: "hray", pt });
+        saveUserDrawings(list);
+        setTool("cursor");
+      } else if (["fib", "trend", "rect", "long", "short"].includes(state.tool)) {
+        if (!state.draft) state.draft = { type: state.tool, p1: pt };
+        else {
           const list = getUserDrawings();
-          list.push({ type: "fib", p1: state.draft.p1, p2: pt });
+          list.push({ type: state.tool, p1: state.draft.p1, p2: pt });
           saveUserDrawings(list);
           setTool("cursor");
         }
@@ -1032,7 +1211,7 @@
     });
 
     chartWrap.addEventListener("mousemove", (ev) => {
-      if (state.tool === "cursor" || !state.draft) return;
+      if (state.tool === "cursor") return;
       const rect = chartEl.getBoundingClientRect();
       state.hoverPt = coordToPoint(ev.clientX - rect.left, ev.clientY - rect.top);
       drawOverlay();
@@ -1063,42 +1242,95 @@
       if (e.key === "Escape") setTool("cursor");
     });
 
-    document.querySelectorAll("[data-tool]").forEach((btn) => {
-      btn.addEventListener("click", () => setTool(btn.dataset.tool));
+    // Draggable Favorites Toolbar
+    const favBar = document.getElementById("favBar");
+    const favGrip = document.getElementById("favGrip");
+    let dragInfo = null;
+    favGrip.addEventListener("mousedown", (e) => {
+      const r = favBar.getBoundingClientRect();
+      const p = chartWrap.getBoundingClientRect();
+      favBar.style.transform = "none";
+      favBar.style.bottom = "auto";
+      favBar.style.left = `${r.left - p.left}px`;
+      favBar.style.top = `${r.top - p.top}px`;
+      dragInfo = { dx: e.clientX - (r.left - p.left), dy: e.clientY - (r.top - p.top) };
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragInfo) return;
+      const p = chartWrap.getBoundingClientRect();
+      const nx = Math.max(4, Math.min(p.width - favBar.offsetWidth - 4, e.clientX - dragInfo.dx));
+      const ny = Math.max(4, Math.min(p.height - favBar.offsetHeight - 4, e.clientY - dragInfo.dy));
+      favBar.style.left = `${nx}px`;
+      favBar.style.top = `${ny}px`;
+    });
+    window.addEventListener("mouseup", () => { dragInfo = null; });
+
+    // Toolbar & Header bindings
+    document.querySelectorAll("[data-tool]").forEach((btn) => btn.addEventListener("click", () => setTool(btn.dataset.tool)));
+    document.getElementById("magnetBtn").addEventListener("click", () => {
+      state.magnet = !state.magnet;
+      savePrefs();
+      applyVisualPrefs();
     });
     document.getElementById("undoDrawBtn").addEventListener("click", () => {
       const list = getUserDrawings();
-      if (list.length) {
-        list.pop();
-        saveUserDrawings(list);
-        drawOverlay();
-      }
+      if (list.length) { list.pop(); saveUserDrawings(list); drawOverlay(); }
     });
     document.getElementById("clearDrawBtn").addEventListener("click", () => {
       saveUserDrawings([]);
       setTool("cursor");
     });
-
-    // Header & Watchlist bindings
-    document.querySelectorAll("[data-tf]").forEach((btn) => {
-      btn.addEventListener("click", () => loadChart(state.pair, btn.dataset.tf, true, false));
+    document.getElementById("clearStarsBtn").addEventListener("click", async () => {
+      state.starred = [];
+      renderWatchlist();
+      await saveStarredToServer();
     });
-    document.querySelectorAll("[data-entry]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.entryLevel = parseFloat(btn.dataset.entry);
-        document.querySelectorAll("[data-entry]").forEach((b) => b.classList.toggle("active", b === btn));
-        renderWatchlist();
-        updateHud();
-        drawOverlay();
-      });
+    document.getElementById("toggleSidebarBtn").addEventListener("click", (e) => {
+      const ws = document.getElementById("workspace");
+      const collapsed = ws.classList.toggle("sidebar-collapsed");
+      e.currentTarget.classList.toggle("active", !collapsed);
     });
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.tab = btn.dataset.tab;
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-        renderWatchlist();
-      });
+    document.getElementById("settingsBtn").addEventListener("click", () => {
+      const pop = document.getElementById("settingsPop");
+      pop.hidden = !pop.hidden;
     });
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      savePrefs();
+      applyVisualPrefs();
+    });
+    document.getElementById("bullColor").addEventListener("input", (e) => {
+      state.bullColor = e.target.value;
+      savePrefs();
+      applyVisualPrefs();
+    });
+    document.getElementById("bearColor").addEventListener("input", (e) => {
+      state.bearColor = e.target.value;
+      savePrefs();
+      applyVisualPrefs();
+    });
+    document.getElementById("autoOverlayChk").addEventListener("change", (e) => {
+      state.autoOverlay = e.target.checked;
+      savePrefs();
+      applyVisualPrefs();
+    });
+    document.getElementById("gridChk").addEventListener("change", (e) => {
+      state.showGrid = e.target.checked;
+      savePrefs();
+      applyVisualPrefs();
+    });
+    document.querySelectorAll("[data-tf]").forEach((btn) => btn.addEventListener("click", () => loadChart(state.pair, btn.dataset.tf, true, false)));
+    document.querySelectorAll("[data-entry]").forEach((btn) => btn.addEventListener("click", () => {
+      state.entryLevel = parseFloat(btn.dataset.entry);
+      savePrefs();
+      renderWatchlist();
+      applyVisualPrefs();
+    }));
+    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => {
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderWatchlist();
+    }));
     document.getElementById("searchInput").addEventListener("input", (e) => {
       state.search = e.target.value;
       renderWatchlist();
@@ -1109,15 +1341,13 @@
       chart.timeScale().fitContent();
       drawOverlay();
     });
-    document.getElementById("themeBtn").addEventListener("click", () => {
-      applyTheme(state.theme === "light" ? "dark" : "light");
-    });
 
     document.addEventListener("keydown", (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Escape") {
         setTool("cursor");
+        document.getElementById("settingsPop").hidden = true;
         return;
       }
       if (e.key === "Enter" && state.tool === "path" && state.draft?.pts?.length >= 2) {
@@ -1147,6 +1377,7 @@
       if (!document.hidden) loadChart(state.pair, state.tf, false, true);
     }, 15000);
 
+    applyVisualPrefs();
     runScan(false);
   </script>
 </body>
