@@ -856,7 +856,10 @@
         priceFormat: { type: "price", precision: state.precision, minMove: 1 / 10 ** state.precision },
       });
       candleSeries.setData(state.bars);
-      if (fit) chart.timeScale().fitContent();
+      if (fit) {
+        chart.priceScale("right").applyOptions({ autoScale: true });
+        chart.timeScale().fitContent();
+      }
       updateHud();
       requestAnimationFrame(drawOverlay);
 
@@ -1102,6 +1105,7 @@
     });
     document.getElementById("scanBtn").addEventListener("click", () => runScan(true));
     document.getElementById("fitBtn").addEventListener("click", () => {
+      chart.priceScale("right").applyOptions({ autoScale: true });
       chart.timeScale().fitContent();
       drawOverlay();
     });
