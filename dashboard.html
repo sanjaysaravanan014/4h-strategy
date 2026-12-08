@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HITL Learning &amp; Strategy Intelligence Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8f9fd;
+      --card: #ffffff;
+      --border: #e0e3eb;
+      --text: #131722;
+      --muted: #6a6d78;
+      --accent: #2962ff;
+      --green: #089981;
+      --red: #f23645;
+      --amber: #f59e0b;
+      --hover: #eef2ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .title-row { display: flex; align-items: center; gap: 12px; }
+    h1 { font-size: 16px; font-weight: 700; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, a.btn {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.accept { background: var(--green); color: #fff; border-color: var(--green); }
+    button.reject { background: var(--red); color: #fff; border-color: var(--red); }
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      min-height: 0;
+    }
+    nav {
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      text-align: left;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      justify-content: space-between;
+    }
+    .nav-btn:hover { background: var(--hover); color: var(--text); }
+    .nav-btn.active { background: var(--accent); color: #fff; }
+    main { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--card);
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .filter-bar input, .filter-bar select {
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 12px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pill {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .pill.long { background: rgba(8, 153, 129, 0.14); color: var(--green); }
+    .pill.short { background: rgba(242, 54, 69, 0.14); color: var(--red); }
+    .pill.unrev { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
+    .pill.acc { background: rgba(8, 153, 129, 0.15); color: var(--green); }
+    .pill.rej { background: rgba(242, 54, 69, 0.15); color: var(--red); }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-label { color: var(--muted); font-size: 10px; display: block; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--bg); color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: min(500px, 92vw);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .note-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    pre.report {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-row">
+      <a class="btn" href="/">← Chart Terminal</a>
+      <h1>HITL Learning &amp; Adaptive Strategy Intelligence</h1>
+    </div>
+    <div class="actions">
+      <button class="primary" id="syncBtn">Sync Outcomes</button>
+      <button id="backupBtn">Run Backup Now</button>
+      <a class="btn" href="/api/hitl/export">Export JSON</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav id="nav">
+      <button class="nav-btn active" data-sec="live">1. Live Setups</button>
+      <button class="nav-btn" data-sec="unreviewed">2. Unreviewed Setups</button>
+      <button class="nav-btn" data-sec="accepted">3. Accepted Setups</button>
+      <button class="nav-btn" data-sec="rejected">4. Rejected Setups</button>
+      <button class="nav-btn" data-sec="actual">5. Actual Trade Journal</button>
+      <button class="nav-btn" data-sec="hypothetical">6. Hypothetical Journal</button>
+      <button class="nav-btn" data-sec="rej_analytics">7. Rejection Analytics</button>
+      <button class="nav-btn" data-sec="compare">8. Accepted vs Rejected</button>
+      <button class="nav-btn" data-sec="weekly">9. Weekly AI Review</button>
+      <button class="nav-btn" data-sec="proposals">10. Strategy Proposals</button>
+      <button class="nav-btn" data-sec="configs">11. Config History</button>
+      <button class="nav-btn" data-sec="health">12. DB &amp; Backup Health</button>
+    </nav>
+
+    <main>
+      <div class="filter-bar">
+        <input id="fSearch" placeholder="Search pair / comment..." />
+        <select id="fTf"><option value="">All TFs</option><option>4h</option><option>1h</option><option>30m</option></select>
+        <select id="fDir"><option value="">All Dirs</option><option>Long</option><option>Short</option></select>
+        <select id="fSession"><option value="">All Sessions</option><option>Asian</option><option>London</option><option>London/NY Overlap</option><option>New York</option><option>Late NY</option></select>
+        <button id="applyFiltersBtn">Apply Filters</button>
+      </div>
+      <div id="content"></div>
+    </main>
+  </div>
+
+  <!-- Manual-only Rejection Modal (ZERO dropdowns, ZERO checkboxes, ZERO predefined choices) -->
+  <div class="modal-backdrop" id="rejectModal" hidden>
+    <div class="modal">
+      <h3 id="rejectTitle">Why are you rejecting this setup?</h3>
+      <textarea id="rejectReason" placeholder="Write your explanation in your own words..."></textarea>
+      <input class="note-input" id="rejectNote" type="text" placeholder="Optional additional note..." />
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button id="rejectCancelBtn">Cancel</button>
+        <button class="reject" id="rejectSubmitBtn">Save Rejection</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audit History Modal -->
+  <div class="modal-backdrop" id="auditModal" hidden>
+    <div class="modal">
+      <h3>Rejection Edit History</h3>
+      <div id="auditBody" style="font-size:12px;max-height:300px;overflow-y:auto"></div>
+      <div style="display:flex;justify-content:flex-end">
+        <button id="auditCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = { sec: "live", setups: [], rejectTarget: null, editMode: false };
+
+    function getFilters() {
+      return {
+        q: document.getElementById("fSearch").value.trim().toLowerCase(),
+        tf: document.getElementById("fTf").value,
+        direction: document.getElementById("fDir").value,
+        session: document.getElementById("fSession").value,
+      };
+    }
+
+    function openRejectModal(setupId, isEdit = false, curReason = "", curNote = "") {
+      state.rejectTarget = setupId;
+      state.editMode = isEdit;
+      document.getElementById("rejectTitle").textContent = isEdit
+        ? "Edit rejection explanation (original preserved in audit history)"
+        : "Why are you rejecting this setup?";
+      document.getElementById("rejectReason").value = curReason || "";
+      document.getElementById("rejectNote").value = curNote || "";
+      document.getElementById("rejectModal").hidden = false;
+      document.getElementById("rejectReason").focus();
+    }
+
+    async function acceptSetup(setupId) {
+      await fetch("/api/hitl/decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setup_id: setupId, decision: "ACCEPTED" }),
+      });
+      renderSection();
+    }
+
+    async function tagSetup(setupId, tag) {
+      await fetch("/api/hitl/tag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setup_id: setupId, user_tag: tag }),
+      });
+      renderSection();
+    }
+
+    async function showAudit(setupId) {
+      const res = await fetch(`/api/hitl/audit?setup_id=${encodeURIComponent(setupId)}`);
+      const data = await res.json();
+      const rows = data.audit || [];
+      document.getElementById("auditBody").innerHTML = rows.length
+        ? rows.map((r) => `<div style="padding:6px 0;border-bottom:1px solid var(--border)"><strong>${r.edited_at}</strong><br>New: ${r.new_reason}${r.previous_reason ? `<br><span style="color:var(--muted)">Prev: ${r.previous_reason}</span>` : ""}</div>`).join("")
+        : "No edits recorded.";
+      document.getElementById("auditModal").hidden = false;
+    }
+
+    function renderSetupCards(list) {
+      const f = getFilters();
+      const filtered = list.filter((s) => {
+        if (f.tf && s.timeframe !== f.tf) return false;
+        if (f.direction && s.direction !== f.direction) return false;
+        if (f.session && s.session !== f.session) return false;
+        if (f.q) {
+          const blob = `${s.pair} ${s.rejection_reason || ""} ${s.ai_theme || ""}`.toLowerCase();
+          if (!blob.includes(f.q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) return `<div class="card">No setups match this view yet.</div>`;
+      return `<div class="cards-grid">` + filtered.map((s) => {
+        const stClass = s.decision_state === "ACCEPTED" ? "acc" : s.decision_state === "REJECTED" ? "rej" : "unrev";
+        const dirClass = s.direction === "Long" ? "long" : "short";
+        return `
+          <div class="card">
+            <div class="card-head">
+              <div><strong>${s.pair}</strong> <span class="pill tf">${s.timeframe}</span> <span class="pill ${dirClass}">${s.direction}</span></div>
+              <span class="pill ${stClass}">${s.decision_state}</span>
+            </div>
+            <div class="meta-grid">
+              <div><span class="meta-label">Entry 0.75</span>${s.entry_075}</div>
+              <div><span class="meta-label">Entry 0.81</span>${s.entry_081}</div>
+              <div><span class="meta-label">SL 1.0 / TP 0.0</span>${s.sl_100} / ${s.tp_000}</div>
+              <div><span class="meta-label">FVG / Range</span>${s.fvg_pips}p / ${s.range_pips}p</div>
+              <div><span class="meta-label">Wait / Session</span>${s.bars_waiting}b • ${s.session}</div>
+              <div><span class="meta-label">HTF Confluence</span>${s.htf_confluence}</div>
+            </div>
+            <div style="font-size:11px;color:var(--muted);display:flex;justify-content:space-between">
+              <span>${String(s.detected_at).slice(0, 19).replace("T", " ")} UTC</span>
+              <a href="${s.tv_url}" target="_blank" rel="noopener">TradingView ↗</a>
+            </div>
+            ${s.decision_state === "REJECTED" ? `
+              <div style="background:var(--bg);padding:8px;border-radius:6px;font-size:12px">
+                <strong>Rejection:</strong> ${s.rejection_reason || ""}
+                ${s.ai_theme ? `<br><span style="color:var(--muted)">AI Theme: ${s.ai_theme}</span>` : ""}
+              </div>
+            ` : ""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${s.decision_state !== "ACCEPTED" ? `<button class="accept" onclick="acceptSetup('${s.setup_id}')">ACCEPT</button>` : ""}
+              ${s.decision_state === "UNREVIEWED" ? `<button class="reject" onclick="openRejectModal('${s.setup_id}', false)">REJECT</button>` : ""}
+              ${s.decision_state === "ACCEPTED" ? `
+                <button onclick="tagSetup('${s.setup_id}','GOOD')">${s.user_tag === "GOOD" ? "✓ GOOD" : "Tag GOOD"}</button>
+                <button onclick="tagSetup('${s.setup_id}','CHOPPY')">${s.user_tag === "CHOPPY" ? "✓ CHOPPY" : "Tag CHOPPY"}</button>
+                <button class="reject" onclick="openRejectModal('${s.setup_id}', false)">Change to REJECT</button>
+              ` : ""}
+              ${s.decision_state === "REJECTED" ? `
+                <button onclick="openRejectModal('${s.setup_id}', true, ${JSON.stringify(s.rejection_reason || "")}, ${JSON.stringify(s.additional_note || "")})">Edit Reason</button>
+                <button onclick="showAudit('${s.setup_id}')">Audit History</button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }).join("") + `</div>`;
+    }
+
+    function renderOutcomesTable(rows) {
+      if (!rows.length) return `<div class="card">No tracked outcomes yet. Click "Sync Outcomes" to update.</div>`;
+      return `<table>
+        <thead><tr><th>Pair</th><th>TF</th><th>Dir</th><th>Entry Lvl</th><th>Status</th><th>R</th><th>Session</th><th>Notes / Theme</th></tr></thead>
+        <tbody>${rows.map((r) => `
+          <tr>
+            <td><strong>${r.pair}</strong></td>
+            <td>${r.timeframe}</td>
+            <td>${r.direction}</td>
+            <td>${r.entry_level}</td>
+            <td><strong>${r.status}</strong></td>
+            <td>${r.r_multiple ?? "—"}</td>
+            <td>${r.session}</td>
+            <td>${r.rejection_reason ? `${r.rejection_reason} (${r.ai_theme || "—"})` : (r.user_tag || "—")}</td>
+          </tr>
+        `).join("")}</tbody>
+      </table>`;
+    }
+
+    async function renderSection() {
+      const el = document.getElementById("content");
+      const s = state.sec;
+
+      if (["live", "unreviewed", "accepted", "rejected"].includes(s)) {
+        const stParam = s === "live" ? "" : `?state=${s.toUpperCase()}`;
+        const res = await fetch(`/api/hitl/setups${stParam}`);
+        const data = await res.json();
+        el.innerHTML = renderSetupCards(data.setups || []);
+        return;
+      }
+
+      if (s === "actual" || s === "hypothetical") {
+        const mode = s === "actual" ? "ACTUAL" : "HYPOTHETICAL";
+        const res = await fetch(`/api/hitl/outcomes?mode=${mode}`);
+        const data = await res.json();
+        el.innerHTML = renderOutcomesTable(data.outcomes || []);
+        return;
+      }
+
+      if (s === "rej_analytics" || s === "compare") {
+        const f = getFilters();
+        const qs = new URLSearchParams();
+        if (f.tf) qs.set("timeframe", f.tf);
+        if (f.direction) qs.set("direction", f.direction);
+        if (f.session) qs.set("session", f.session);
+        const res = await fetch(`/api/hitl/analytics?${qs.toString()}`);
+        const data = await res.json();
+        const c = data.comparison;
+        if (s === "rej_analytics") {
+          const themes = c.rejection_themes || [];
+          el.innerHTML = themes.length
+            ? `<table><thead><tr><th>Theme</th><th>Count</th><th>Filled</th><th>Hyp Wins</th><th>Hyp Losses</th><th>Hyp Total R</th><th>Sample Comments</th></tr></thead>
+               <tbody>${themes.map((t) => `<tr><td><strong>${t.theme}</strong></td><td>${t.count}</td><td>${t.filled}</td><td>${t.hyp_wins}</td><td>${t.hyp_losses}</td><td>${t.hyp_total_r}R</td><td>${t.sample_comments.join(" | ")}</td></tr>`).join("")}</tbody></table>`
+            : `<div class="card">No rejected setups analyzed yet.</div>`;
+        } else {
+          const a = c.accepted_all, ag = c.accepted_good, ac = c.accepted_choppy, h = c.rejected_hypothetical;
+          el.innerHTML = `
+            <div class="stat-row">
+              <div class="stat-box"><span class="meta-label">Accepted (All)</span><div class="stat-val">${a.total_r}R</div><div>${a.win_rate}% WR • PF ${a.profit_factor} • DD ${a.max_drawdown}R</div></div>
+              <div class="stat-box"><span class="meta-label">Accepted (GOOD)</span><div class="stat-val">${ag.total_r}R</div><div>${ag.win_rate}% WR • ${ag.closed_trades} closed</div></div>
+              <div class="stat-box"><span class="meta-label">Accepted (CHOPPY)</span><div class="stat-val">${ac.total_r}R</div><div>${ac.win_rate}% WR • ${ac.closed_trades} closed</div></div>
+              <div class="stat-box"><span class="meta-label">Rejected (Hypothetical)</span><div class="stat-val">${h.total_r}R</div><div>Missed Wins: ${h.missed_profitable_opportunities} • Avoided Losses: ${h.avoided_losing_trades}</div></div>
+            </div>
+            <div class="card"><strong>Pattern Detection:</strong><br>${(data.patterns || []).join("<br>")}</div>
+          `;
+        }
+        return;
+      }
+
+      if (s === "weekly") {
+        el.innerHTML = `<div class="card"><button class="primary" id="genWeeklyBtn">Generate Weekly AI Review</button><div id="weeklyOut"></div></div>`;
+        document.getElementById("genWeeklyBtn").onclick = async () => {
+          const res = await fetch("/api/hitl/weekly-review", { method: "POST" });
+          const data = await res.json();
+          document.getElementById("weeklyOut").innerHTML = `<pre class="report" style="margin-top:10px">${data.report}</pre>`;
+        };
+        return;
+      }
+
+      if (s === "proposals") {
+        const res = await fetch("/api/hitl/proposals");
+        const data = await res.json();
+        const props = data.proposals || [];
+        el.innerHTML = `
+          <div class="card"><button class="primary" id="genPropBtn">Generate Backtested Proposal</button></div>
+          ${props.map((p) => `
+            <div class="card">
+              <div class="card-head"><strong>Proposal #${p.id}</strong><span class="pill">${p.status}</span></div>
+              <div>${p.ai_summary || ""}</div>
+              <pre class="report">${JSON.stringify(p.proposed_config, null, 2)}</pre>
+              ${p.status === "PENDING" ? `
+                <div style="display:flex;gap:8px">
+                  <button class="accept" onclick="decideProposal(${p.id},'APPROVED')">APPROVE</button>
+                  <button class="reject" onclick="decideProposal(${p.id},'REJECTED')">REJECT</button>
+                  <button onclick="decideProposal(${p.id},'COLLECT_MORE_DATA')">COLLECT MORE DATA</button>
+                </div>
+              ` : ""}
+            </div>
+          `).join("")}
+        `;
+        document.getElementById("genPropBtn").onclick = async () => {
+          const r = await fetch("/api/hitl/proposals/generate", { method: "POST" });
+          const d = await r.json();
+          if (!d.ok) alert(`Insufficient data (${d.proposal?.sample_size || 0}/${d.proposal?.required || 15} closed trades).`);
+          renderSection();
+        };
+        return;
+      }
+
+      if (s === "configs") {
+        const res = await fetch("/api/hitl/configs");
+        const data = await res.json();
+        el.innerHTML = `<table><thead><tr><th>Version</th><th>Active</th><th>Note</th><th>Created</th><th>Action</th></tr></thead>
+          <tbody>${(data.configs || []).map((c) => `
+            <tr><td>v${c.version}</td><td>${c.is_active ? "ACTIVE" : ""}</td><td>${c.note}</td><td>${String(c.created_at).slice(0, 19)}</td>
+            <td>${!c.is_active ? `<button onclick="rollbackConfig(${c.version})">Rollback</button>` : ""}</td></tr>
+          `).join("")}</tbody></table>`;
+        return;
+      }
+
+      if (s === "health") {
+        const res = await fetch("/api/hitl/health");
+        const h = await res.json();
+        el.innerHTML = `<div class="stat-row">
+          <div class="stat-box"><span class="meta-label">Supabase Status</span><div class="stat-val">${h.connected ? "Connected" : "Offline"}</div></div>
+          <div class="stat-box"><span class="meta-label">Stored Setups</span><div class="stat-val">${h.stored_setups}</div></div>
+          <div class="stat-box"><span class="meta-label">Accepted / Rejected</span><div class="stat-val">${h.accepted_setups} / ${h.rejected_setups}</div></div>
+          <div class="stat-box"><span class="meta-label">Active Trackers</span><div class="stat-val">${h.active_trackers}</div></div>
+          <div class="stat-box"><span class="meta-label">Pending Outbox Writes</span><div class="stat-val">${h.pending_failed_writes}</div></div>
+          <div class="stat-box"><span class="meta-label">Last Backup Verified</span><div class="stat-val">${h.backup_verified ? "YES" : "NO"}</div><div>${h.last_backup || "Never"}</div></div>
+        </div>
+        <div class="card"><strong>Last Successful DB Write:</strong> ${h.last_successful_write || "—"}<br>${h.last_error ? `<strong>Last Error:</strong> ${h.last_error}` : ""}</div>`;
+      }
+    }
+
+    async function decideProposal(id, status) {
+      await fetch("/api/hitl/proposals/decide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proposal_id: id, status }),
+      });
+      renderSection();
+    }
+
+    async function rollbackConfig(version) {
+      await fetch("/api/hitl/configs/rollback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
+      renderSection();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.sec = b.dataset.sec;
+        document.querySelectorAll(".nav-btn").forEach((x) => x.classList.toggle("active", x === b));
+        renderSection();
+      });
+    });
+    document.getElementById("applyFiltersBtn").addEventListener("click", renderSection);
+    document.getElementById("rejectCancelBtn").addEventListener("click", () => { document.getElementById("rejectModal").hidden = true; });
+    document.getElementById("auditCloseBtn").addEventListener("click", () => { document.getElementById("auditModal").hidden = true; });
+    document.getElementById("rejectSubmitBtn").addEventListener("click", async () => {
+      const reason = document.getElementById("rejectReason").value.trim();
+      if (!reason) { alert("Please type your rejection explanation."); return; }
+      const note = document.getElementById("rejectNote").value.trim();
+      const url = state.editMode ? "/api/hitl/edit-rejection" : "/api/hitl/decision";
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setup_id: state.rejectTarget, decision: "REJECTED", rejection_reason: reason, additional_note: note }),
+      });
+      document.getElementById("rejectModal").hidden = true;
+      renderSection();
+    });
+    document.getElementById("syncBtn").addEventListener("click", async () => {
+      await fetch("/api/hitl/sync-outcomes", { method: "POST" });
+      renderSection();
+    });
+    document.getElementById("backupBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/hitl/backup", { method: "POST" });
+      const d = await res.json();
+      alert(d.ok ? `Backup verified! (${d.backup.json_path})` : `Backup error: ${d.error}`);
+      renderSection();
+    });
+
+    renderSection();
+  </script>
+</body>
+</html>

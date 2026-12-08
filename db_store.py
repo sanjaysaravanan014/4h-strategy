@@ -536,3 +536,221 @@ class SupabaseStore:
         except Exception as exc:
             status["last_error"] = str(exc)
         return status
+
+    def list_setups(
+        self,
+        decision_state: str | None = None,
+        pair: str | None = None,
+        timeframe: str | None = None,
+        session: str | None = None,
+        direction: str | None = None,
+        limit: int = 300,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if decision_state:
+            clauses.append("s.decision_state = %s")
+            params.append(decision_state)
+        if pair:
+            clauses.append("s.pair = %s")
+            params.append(pair)
+        if timeframe:
+            clauses.append("s.timeframe = %s")
+            params.append(timeframe)
+        if session:
+            clauses.append("s.session = %s")
+            params.append(session)
+        if direction:
+            clauses.append("s.direction = %s")
+            params.append(direction)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit)
+
+        sql = f"""
+            SELECT
+                s.*,
+                d.decided_at,
+                d.rejection_reason,
+                d.additional_note,
+                d.ai_theme,
+                d.ai_theme_corrected,
+                d.user_tag
+            FROM setups s
+            LEFT JOIN setup_decisions d ON d.setup_id = s.setup_id
+            {where}
+            ORDER BY s.detected_at DESC
+            LIMIT %s
+        """
+
+        def _op(conn: psycopg.Connection) -> list[dict[str, Any]]:
+            with conn.cursor() as cur:
+                cur.execute(sql, params)
+                return [dict(r) for r in cur.fetchall()]
+
+        return self._with_retry(_op)
+
+    def get_decision_audit(self, setup_id: str) -> list[dict[str, Any]]:
+        def _op(conn: psycopg.Connection) -> list[dict[str, Any]]:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT * FROM decision_audit_log WHERE setup_id = %s ORDER BY edited_at ASC, id ASC",
+                    (setup_id,),
+                )
+                return [dict(r) for r in cur.fetchall()]
+
+        return self._with_retry(_op)
+
+    def update_ai_theme(self, setup_id: str, ai_theme: str, corrected: bool = False) -> None:
+        def _op(conn: psycopg.Connection) -> None:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE setup_decisions
+                    SET ai_theme = %s, ai_theme_corrected = %s
+                    WHERE setup_id = %s
+                    """,
+                    (ai_theme, corrected, setup_id),
+                )
+            conn.commit()
+
+        self._with_retry(_op)
+
+    def update_user_tag(self, setup_id: str, user_tag: str | None) -> None:
+        if user_tag is not None and user_tag not in ("GOOD", "CHOPPY"):
+            raise ValueError("user_tag must be GOOD, CHOPPY, or None")
+
+        def _op(conn: psycopg.Connection) -> None:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE setup_decisions SET user_tag = %s WHERE setup_id = %s",
+                    (user_tag, setup_id),
+                )
+            conn.commit()
+
+        self._with_retry(_op)
+
+    def list_outcomes(self, tracking_mode: str | None = None, entry_level: float | None = None) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if tracking_mode:
+            if tracking_mode not in VALID_MODES:
+                raise ValueError(f"Invalid tracking_mode: {tracking_mode}")
+            clauses.append("o.tracking_mode = %s")
+            params.append(tracking_mode)
+        if entry_level is not None:
+            clauses.append("o.entry_level = %s")
+            params.append(entry_level)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"""
+            SELECT
+                o.*,
+                s.pair, s.timeframe, s.direction,
+                s.entry_075, s.entry_081, s.sl_100, s.tp_000,
+                s.fvg_pips, s.range_pips, s.bars_waiting, s.session, s.htf_confluence,
+                s.swing_extreme_ts, s.bos_ts, s.decision_state,
+                d.rejection_reason, d.ai_theme, d.user_tag
+            FROM trade_outcomes o
+            JOIN setups s ON s.setup_id = o.setup_id
+            LEFT JOIN setup_decisions d ON d.setup_id = o.setup_id
+            {where}
+            ORDER BY o.updated_at DESC, o.id DESC
+        """
+
+        def _op(conn: psycopg.Connection) -> list[dict[str, Any]]:
+            with conn.cursor() as cur:
+                cur.execute(sql, params)
+                return [dict(r) for r in cur.fetchall()]
+
+        return self._with_retry(_op)
+
+    def get_pending_trackers(self) -> list[dict[str, Any]]:
+        def _op(conn: psycopg.Connection) -> list[dict[str, Any]]:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        o.*,
+                        s.pair, s.timeframe, s.direction,
+                        s.entry_075, s.entry_081, s.sl_100, s.tp_000,
+                        s.swing_extreme_ts, s.bos_ts, s.session_end_utc
+                    FROM trade_outcomes o
+                    JOIN setups s ON s.setup_id = o.setup_id
+                    WHERE o.status IN ('PENDING', 'FILLED')
+                    ORDER BY o.id ASC
+                    """
+                )
+                return [dict(r) for r in cur.fetchall()]
+
+        return self._with_retry(_op)
+
+    def save_config(self, config_json: dict[str, Any], note: str = "", activate: bool = True) -> int:
+        def _op(conn: psycopg.Connection) -> int:
+            with conn.cursor() as cur:
+                if activate:
+                    cur.execute("UPDATE strategy_configs SET is_active = FALSE WHERE is_active = TRUE")
+                cur.execute(
+                    """
+                    INSERT INTO strategy_configs (config_json, note, is_active)
+                    VALUES (%s::jsonb, %s, %s)
+                    RETURNING version
+                    """,
+                    (json.dumps(config_json), note, activate),
+                )
+                row = cur.fetchone()
+            conn.commit()
+            return int(row["version"])
+
+        return self._with_retry(_op)
+
+    def list_configs(self) -> list[dict[str, Any]]:
+        def _op(conn: psycopg.Connection) -> list[dict[str, Any]]:
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM strategy_configs ORDER BY version DESC")
+                return [dict(r) for r in cur.fetchall()]
+
+        return self._with_retry(_op)
+
+    def save_proposal(
+        self,
+        current_config: dict[str, Any],
+        proposed_config: dict[str, Any],
+        metrics_json: dict[str, Any],
+        ai_summary: str,
+    ) -> int:
+        def _op(conn: psycopg.Connection) -> int:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO strategy_proposals (current_config, proposed_config, metrics_json, ai_summary)
+                    VALUES (%s::jsonb, %s::jsonb, %s::jsonb, %s)
+                    RETURNING id
+                    """,
+                    (json.dumps(current_config), json.dumps(proposed_config), json.dumps(metrics_json), ai_summary),
+                )
+                row = cur.fetchone()
+            conn.commit()
+            return int(row["id"])
+
+        return self._with_retry(_op)
+
+    def list_proposals(self) -> list[dict[str, Any]]:
+        def _op(conn: psycopg.Connection) -> list[dict[str, Any]]:
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM strategy_proposals ORDER BY id DESC")
+                return [dict(r) for r in cur.fetchall()]
+
+        return self._with_retry(_op)
+
+    def decide_proposal(self, proposal_id: int, status: str) -> None:
+        if status not in ("APPROVED", "REJECTED", "COLLECT_MORE_DATA"):
+            raise ValueError(f"Invalid proposal status: {status}")
+
+        def _op(conn: psycopg.Connection) -> None:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE strategy_proposals SET status = %s, decided_at = NOW() WHERE id = %s",
+                    (status, proposal_id),
+                )
+            conn.commit()
+
+        self._with_retry(_op)

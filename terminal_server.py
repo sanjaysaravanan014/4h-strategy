@@ -19,12 +19,19 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import analytics_coach as ac
+import db_store
 import forex_scanner as fs
+import outcome_tracker as ot
+import rejection_nlp as rn
+import setup_metadata as sm
 
 ROOT = Path(__file__).resolve().parent
 SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
 HTML_FILE = ROOT / "terminal.html"
+DASHBOARD_FILE = ROOT / "dashboard.html"
+STORE = db_store.SupabaseStore()
 
 _CANDLE_CACHE: dict[tuple[str, str], tuple[float, list[fs.Candle]]] = {}
 _REFRESHING: set[tuple[str, str]] = set()
@@ -140,11 +147,24 @@ def run_full_scan() -> dict:
                 errors.append(f"{pair} {tf}: {exc}")
 
     setups.sort(key=lambda s: (s.distance_pips, s.bars_waiting))
+    enriched_list: list[dict] = []
+    for s in setups:
+        raw = asdict(s)
+        with _CACHE_LOCK:
+            h4_hit = _CANDLE_CACHE.get((s.pair, "4h"))
+        h4_bars = h4_hit[1] if h4_hit else None
+        enriched = sm.enrich_setup(raw, h4_bars)
+        enriched_list.append(enriched)
+        try:
+            STORE.upsert_setup(enriched)
+        except Exception:
+            pass
+
     payload = {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
         "total_pairs": len(fs.FOREX_PAIRS),
         "pairs": fs.FOREX_PAIRS,
-        "setups": [asdict(s) for s in setups],
+        "setups": enriched_list,
         "errors": errors,
     }
     SCAN_FILE.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -174,12 +194,17 @@ class TerminalHandler(BaseHTTPRequestHandler):
         return  # Keep console clean
 
     def _send_json(self, obj: object, status: int = HTTPStatus.OK) -> None:
-        body = json.dumps(obj).encode("utf-8")
+        body = json.dumps(obj, default=str).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _read_json(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
 
     def _send_html(self, html_path: Path) -> None:
         body = html_path.read_bytes()
@@ -251,18 +276,180 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
+        if parsed.path == "/dashboard":
+            if not DASHBOARD_FILE.exists():
+                self._send_json({"error": "dashboard.html missing"}, HTTPStatus.NOT_FOUND)
+                return
+            self._send_html(DASHBOARD_FILE)
+            return
+
+        if parsed.path == "/api/hitl/setups":
+            qs = urllib.parse.parse_qs(parsed.query)
+            state_f = qs.get("state", [None])[0]
+            pair_f = qs.get("pair", [None])[0]
+            tf_f = qs.get("tf", [None])[0]
+            sess_f = qs.get("session", [None])[0]
+            dir_f = qs.get("direction", [None])[0]
+            rows = STORE.list_setups(state_f, pair_f, tf_f, sess_f, dir_f)
+            self._send_json({"setups": rows})
+            return
+
+        if parsed.path == "/api/hitl/audit":
+            qs = urllib.parse.parse_qs(parsed.query)
+            sid = qs.get("setup_id", [""])[0]
+            self._send_json({"audit": STORE.get_decision_audit(sid) if sid else []})
+            return
+
+        if parsed.path == "/api/hitl/outcomes":
+            qs = urllib.parse.parse_qs(parsed.query)
+            mode = qs.get("mode", [None])[0]
+            self._send_json({"outcomes": STORE.list_outcomes(tracking_mode=mode)})
+            return
+
+        if parsed.path == "/api/hitl/analytics":
+            qs = urllib.parse.parse_qs(parsed.query)
+            filters = {k: qs[k][0] for k in ("pair", "timeframe", "session", "direction", "entry_level", "ai_theme", "date_from", "date_to") if k in qs and qs[k][0]}
+            act = STORE.list_outcomes("ACTUAL")
+            hyp = STORE.list_outcomes("HYPOTHETICAL")
+            comp = ac.compare_accepted_vs_rejected(act, hyp, filters)
+            patterns = ac.detect_patterns(act, hyp, ac.load_strategy_config().get("min_sample_for_proposals", 15))
+            self._send_json({"comparison": comp, "patterns": patterns})
+            return
+
+        if parsed.path == "/api/hitl/proposals":
+            self._send_json({"proposals": STORE.list_proposals()})
+            return
+
+        if parsed.path == "/api/hitl/configs":
+            self._send_json({"configs": STORE.list_configs(), "active": ac.load_strategy_config()})
+            return
+
+        if parsed.path == "/api/hitl/health":
+            self._send_json(STORE.health_status())
+            return
+
+        if parsed.path == "/api/hitl/export":
+            snap = {
+                "setups": STORE.list_setups(limit=2000),
+                "actual_outcomes": STORE.list_outcomes("ACTUAL"),
+                "hypothetical_outcomes": STORE.list_outcomes("HYPOTHETICAL"),
+                "configs": STORE.list_configs(),
+                "proposals": STORE.list_proposals(),
+            }
+            body = json.dumps(snap, indent=2, default=str).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition", "attachment; filename=fx_hitl_export.json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/shortlist":
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length)
-            data = json.loads(raw.decode("utf-8"))
+            data = self._read_json()
             pairs = [p for p in data.get("shortlist", []) if p in fs.FOREX_PAIRS]
             SHORTLIST_FILE.write_text(json.dumps(pairs, indent=2), encoding="utf-8")
             self._send_json({"shortlist": pairs})
             return
+
+        try:
+            if parsed.path == "/api/hitl/decision":
+                data = self._read_json()
+                sid = data["setup_id"]
+                decision = data["decision"]
+                reason = data.get("rejection_reason")
+                note = data.get("additional_note")
+                tag = data.get("user_tag")
+                persisted = STORE.record_decision(sid, decision, reason, note, tag)
+                if decision == "REJECTED" and reason and persisted:
+                    theme = rn.classify_rejection(reason)
+                    STORE.update_ai_theme(sid, theme, corrected=False)
+                self._send_json({"ok": True, "persisted": persisted, "pending_outbox": STORE.pending_outbox_count()})
+                return
+
+            if parsed.path == "/api/hitl/edit-rejection":
+                data = self._read_json()
+                persisted = STORE.edit_rejection(data["setup_id"], data["rejection_reason"], data.get("additional_note"))
+                if persisted:
+                    theme = rn.classify_rejection(data["rejection_reason"])
+                    STORE.update_ai_theme(data["setup_id"], theme, corrected=False)
+                self._send_json({"ok": True, "persisted": persisted})
+                return
+
+            if parsed.path == "/api/hitl/tag":
+                data = self._read_json()
+                STORE.update_user_tag(data["setup_id"], data.get("user_tag"))
+                self._send_json({"ok": True})
+                return
+
+            if parsed.path == "/api/hitl/theme":
+                data = self._read_json()
+                STORE.update_ai_theme(data["setup_id"], data["ai_theme"], corrected=True)
+                self._send_json({"ok": True})
+                return
+
+            if parsed.path == "/api/hitl/sync-outcomes":
+                updated = ot.sync_all_outcomes(STORE, lambda p, tf: fetch_chart_candles(p, tf, max_bars=220))
+                self._send_json({"ok": True, "updated": updated})
+                return
+
+            if parsed.path == "/api/hitl/weekly-review":
+                act = STORE.list_outcomes("ACTUAL")
+                hyp = STORE.list_outcomes("HYPOTHETICAL")
+                comp = ac.compare_accepted_vs_rejected(act, hyp)
+                report = ac.generate_weekly_report(comp, hyp)
+                self._send_json({"report": report, "comparison": comp})
+                return
+
+            if parsed.path == "/api/hitl/proposals/generate":
+                all_rows = STORE.list_outcomes()
+                cfg = ac.load_strategy_config()
+                prop = ac.build_config_proposal(all_rows, cfg)
+                if not prop or prop.get("insufficient_data"):
+                    self._send_json({"ok": False, "proposal": prop})
+                    return
+                pid = STORE.save_proposal(prop["current_config"], prop["proposed_config"], prop["metrics"], prop["ai_summary"])
+                self._send_json({"ok": True, "proposal_id": pid, "proposal": prop})
+                return
+
+            if parsed.path == "/api/hitl/proposals/decide":
+                data = self._read_json()
+                pid = int(data["proposal_id"])
+                status = data["status"]
+                STORE.decide_proposal(pid, status)
+                if status == "APPROVED":
+                    props = [p for p in STORE.list_proposals() if p["id"] == pid]
+                    if props:
+                        new_cfg = props[0]["proposed_config"]
+                        ac.save_strategy_config(new_cfg)
+                        STORE.save_config(new_cfg, note=f"Approved proposal #{pid}", activate=True)
+                self._send_json({"ok": True, "status": status})
+                return
+
+            if parsed.path == "/api/hitl/configs/rollback":
+                data = self._read_json()
+                ver = int(data["version"])
+                cfgs = [c for c in STORE.list_configs() if c["version"] == ver]
+                if not cfgs:
+                    self._send_json({"error": "Config version not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                ac.save_strategy_config(cfgs[0]["config_json"])
+                STORE.save_config(cfgs[0]["config_json"], note=f"Rollback to v{ver}", activate=True)
+                self._send_json({"ok": True, "version": ver})
+                return
+
+            if parsed.path == "/api/hitl/backup":
+                res = STORE.export_backup()
+                self._send_json({"ok": True, "backup": res})
+                return
+        except Exception as exc:
+            self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return
+
         self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
 
@@ -274,9 +461,21 @@ def prewarm_cache() -> None:
             pool.submit(_bg_refresh, pair, "30m")
 
 
+def init_persistence() -> None:
+    try:
+        if STORE.dsn:
+            STORE.ensure_schema()
+            STORE.flush_outbox()
+            if not STORE.list_configs():
+                STORE.save_config(ac.load_strategy_config(), note="Initial baseline strategy_config.json", activate=True)
+    except Exception as exc:
+        print(f"[DB init warning] {exc}")
+
+
 def main() -> None:
     port = int(os.environ.get("PORT", "8765"))
     host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
+    threading.Thread(target=init_persistence, daemon=True).start()
     threading.Thread(target=prewarm_cache, daemon=True).start()
     server = ThreadingHTTPServer((host, port), TerminalHandler)
     print(f"Forex Terminal running at http://{host}:{port}")
