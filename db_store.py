@@ -105,6 +105,8 @@ class SupabaseStore:
             except Exception as exc:
                 last_exc = exc
                 self.last_error = str(exc)
+                if isinstance(exc, (psycopg.errors.ForeignKeyViolation, psycopg.errors.CheckViolation)):
+                    raise
                 if attempt < retries - 1:
                     time.sleep(delay)
                     delay *= 2
@@ -145,11 +147,16 @@ class SupabaseStore:
 
         applied = 0
         remaining: list[str] = []
+        dead_path = self.outbox_path.with_name("dead_outbox.jsonl")
         for idx, ln in enumerate(lines):
             item = json.loads(ln)
             try:
                 self._apply_op(item["op"], item["payload"])
                 applied += 1
+            except psycopg.errors.ForeignKeyViolation as exc:
+                dead_path.parent.mkdir(parents=True, exist_ok=True)
+                with dead_path.open("a", encoding="utf-8") as dfh:
+                    dfh.write(json.dumps({"archived_at": datetime.now(timezone.utc).isoformat(), "error": str(exc), **item}) + "\n")
             except Exception:
                 remaining = lines[idx:]
                 break

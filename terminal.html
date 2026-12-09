@@ -711,12 +711,22 @@
         </div>
       `;
       document.getElementById("cardAcceptBtn").onclick = async () => {
-        await fetch("/api/hitl/decision", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ setup_id: s.setup_id || `${s.pair}|${s.timeframe}|${s.swing_extreme_ts}`, decision: "ACCEPTED" }),
-        });
-        document.getElementById("cardAcceptBtn").textContent = "✓ ACCEPTED";
+        const btn = document.getElementById("cardAcceptBtn");
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+        try {
+          const res = await fetch("/api/hitl/decision", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ setup_id: s.setup_id || `${s.pair}|${s.timeframe}|${s.swing_extreme_ts}`, decision: "ACCEPTED" }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          btn.textContent = "✓ ACCEPTED";
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "ACCEPT";
+          alert("Failed to save ACCEPT decision: " + err.message);
+        }
       };
       document.getElementById("cardRejectBtn").onclick = () => {
         document.getElementById("rejectReason").value = "";

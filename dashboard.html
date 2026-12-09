@@ -300,13 +300,20 @@
       document.getElementById("rejectReason").focus();
     }
 
-    async function acceptSetup(setupId) {
-      await fetch("/api/hitl/decision", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ setup_id: setupId, decision: "ACCEPTED" }),
-      });
-      renderSection();
+    async function acceptSetup(setupId, btn) {
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      try {
+        const res = await fetch("/api/hitl/decision", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ setup_id: setupId, decision: "ACCEPTED" }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await renderSection();
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.textContent = "ACCEPT"; }
+        alert("Failed to save ACCEPT decision: " + err.message);
+      }
     }
 
     async function tagSetup(setupId, tag) {
@@ -372,7 +379,7 @@
               </div>
             ` : ""}
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              ${s.decision_state !== "ACCEPTED" ? `<button class="accept" onclick="acceptSetup('${s.setup_id}')">ACCEPT</button>` : ""}
+              ${s.decision_state !== "ACCEPTED" ? `<button class="accept" onclick="acceptSetup('${s.setup_id}', this)">ACCEPT</button>` : ""}
               ${s.decision_state === "UNREVIEWED" ? `<button class="reject" onclick="openRejectModal('${s.setup_id}', false)">REJECT</button>` : ""}
               ${s.decision_state === "ACCEPTED" ? `
                 <button onclick="tagSetup('${s.setup_id}','GOOD')">${s.user_tag === "GOOD" ? "✓ GOOD" : "Tag GOOD"}</button>
