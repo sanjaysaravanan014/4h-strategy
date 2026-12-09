@@ -949,7 +949,8 @@
       let data = !forceFetch ? state.clientCache[cacheKey] : null;
       if (!data || Date.now() - data.ts > 14000) {
         try {
-          const res = await fetch(`/api/candles?pair=${encodeURIComponent(pair)}&tf=${encodeURIComponent(tf)}`);
+          const url = `/api/candles?pair=${encodeURIComponent(pair)}&tf=${encodeURIComponent(tf)}${forceFetch ? "&force=1" : ""}`;
+          const res = await fetch(url);
           data = await res.json();
           if (data.error) throw new Error(data.error);
           data.ts = Date.now();

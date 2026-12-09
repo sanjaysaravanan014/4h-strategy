@@ -36,7 +36,7 @@ STORE = db_store.SupabaseStore()
 _CANDLE_CACHE: dict[tuple[str, str], tuple[float, list[fs.Candle]]] = {}
 _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
-CACHE_TTL_SEC = 15.0
+CACHE_TTL_SEC = 10.0
 
 
 def _refresh_candles(pair: str, tf: str) -> list[fs.Candle]:
@@ -252,11 +252,12 @@ class TerminalHandler(BaseHTTPRequestHandler):
             qs = urllib.parse.parse_qs(parsed.query)
             pair = qs.get("pair", ["EUR/USD"])[0]
             tf = qs.get("tf", ["30m"])[0]
+            force = qs.get("force", ["0"])[0] == "1"
             if pair not in fs.FOREX_PAIRS or tf not in ("30m", "1h", "4h"):
                 self._send_json({"error": "Invalid pair or timeframe"}, HTTPStatus.BAD_REQUEST)
                 return
             try:
-                candles = fetch_chart_candles(pair, tf)
+                candles = fetch_chart_candles(pair, tf, use_cache=not force)
                 by_sec: dict[int, dict] = {}
                 for c in candles:
                     t_sec = c.ts_ms // 1000
