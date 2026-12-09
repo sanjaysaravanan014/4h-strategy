@@ -20,7 +20,8 @@
       --gold: #c7b278;
       --hover: #f3f1ea;
       --active: #eef2ff;
-      --wl-bg: #f9f8f4;
+      --wl-bg: #ffffff;
+      --wl-row-bg: #f9f8f4;
       --fib-line: #8c919e;
       --arrow-line: #14171f;
     }
@@ -34,6 +35,7 @@
       --hover: #1e2330;
       --active: #232b3e;
       --wl-bg: #161a23;
+      --wl-row-bg: #1c212c;
       --fib-line: #8a909e;
       --arrow-line: #e4e7ef;
     }
@@ -354,12 +356,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 7px 6px;
+      padding: 7px 8px;
+      background: var(--wl-row-bg);
       border-bottom: 1px solid var(--border);
       cursor: pointer;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
       border-radius: 6px;
+      margin-bottom: 2px;
     }
     .wl-row:hover { background: var(--hover); }
     .wl-row.selected { background: var(--active); }
