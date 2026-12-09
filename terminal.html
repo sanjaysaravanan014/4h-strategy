@@ -547,7 +547,7 @@
       pairs: [],
       setups: [],
       starred: [],
-      flagged: JSON.parse(localStorage.getItem("fx_flagged_pairs_v1") || "[]"),
+      flagged: JSON.parse(localStorage.getItem("fx_flagged_tf_v1") || "[]"),
       bars: [],
       activeSetup: null,
       precision: 5,
@@ -1031,29 +1031,30 @@
       });
     }
 
-    function toggleFlag(pair, ev) {
+    function toggleFlag(key, ev) {
       ev.stopPropagation();
-      const idx = state.flagged.indexOf(pair);
+      const idx = state.flagged.indexOf(key);
       if (idx >= 0) state.flagged.splice(idx, 1);
-      else state.flagged.push(pair);
-      localStorage.setItem("fx_flagged_pairs_v1", JSON.stringify(state.flagged));
+      else state.flagged.push(key);
+      localStorage.setItem("fx_flagged_tf_v1", JSON.stringify(state.flagged));
       renderWatchlist();
     }
 
     function renderRowHtml({ pair, setup, targetTf }) {
-      const isStarred = state.starred.includes(pair);
-      const isFlagged = state.flagged.includes(pair);
       const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
+      const fKey = `${pair}|${rowTf}`;
+      const isStarred = state.starred.includes(pair);
+      const isFlagged = state.flagged.includes(fKey);
       const selected = pair === state.pair && rowTf === state.tf;
       const dirPill = setup ? `<span class="pill ${setup.direction === "Long" ? "buy" : "sell"}">${setup.direction === "Long" ? "BUY" : "SELL"}</span>` : "";
-      const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : "";
+      const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : "");
       const flagSvg = isFlagged
         ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3v18h2v-7h10l-2-4 2-4H7V3H5z"/></svg>`
         : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4h12l-2 4 2 4H5"/></svg>`;
       return `
         <div class="wl-row ${selected ? "selected" : ""}" data-pair="${pair}" data-tf="${rowTf}">
           <div class="wl-left">
-            <button class="flag-btn ${isFlagged ? "flagged" : ""}" data-flag="${pair}" title="${isFlagged ? "Unflag" : "Flag pair"}">${flagSvg}</button>
+            <button class="flag-btn ${isFlagged ? "flagged" : ""}" data-flag="${fKey}" title="${isFlagged ? "Unflag" : "Flag this timeframe"}">${flagSvg}</button>
             <strong>${pair.replace("/", "")}</strong>
             ${dirPill}
           </div>
@@ -1082,14 +1083,28 @@
       } else if (state.tab === "all") {
         rows = state.pairs.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
       } else {
-        const combined = [...new Set([...state.flagged, ...state.starred])];
-        rows = combined.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
+        const seenKeys = new Set();
+        for (const k of state.flagged) {
+          const [pair, tf] = k.split("|");
+          if (!pair || !tf) continue;
+          const setup = state.setups.find((s) => s.pair === pair && s.timeframe === tf) || null;
+          rows.push({ pair, setup, targetTf: tf });
+          seenKeys.add(k);
+        }
+        for (const p of state.starred) {
+          const setup = bestSetup(p);
+          const tf = setup ? setup.timeframe : state.tf;
+          if (!seenKeys.has(`${p}|${tf}`)) {
+            rows.push({ pair: p, setup, targetTf: tf });
+          }
+        }
       }
       if (q) rows = rows.filter((r) => r.pair.includes(q));
       state.visibleRows = rows;
 
-      const flaggedRows = rows.filter((r) => state.flagged.includes(r.pair));
-      const otherRows = rows.filter((r) => !state.flagged.includes(r.pair));
+      const rowFlagKey = (r) => `${r.pair}|${r.targetTf || (r.setup ? r.setup.timeframe : state.tf)}`;
+      const flaggedRows = rows.filter((r) => state.flagged.includes(rowFlagKey(r)));
+      const otherRows = rows.filter((r) => !state.flagged.includes(rowFlagKey(r)));
 
       const body = document.getElementById("watchlistBody");
       if (state.tab === "scanned") {
