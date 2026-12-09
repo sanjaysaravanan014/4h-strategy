@@ -356,14 +356,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 7px 8px;
-      background: var(--wl-row-bg);
+      padding: 7px 6px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
       border-radius: 6px;
-      margin-bottom: 2px;
     }
     .wl-row:hover { background: var(--hover); }
     .wl-row.selected { background: var(--active); }
@@ -444,7 +442,6 @@
         <button class="seg-btn" data-entry="0.75">0.75</button>
         <button class="seg-btn active" data-entry="0.81">0.81</button>
       </div>
-      <span class="live-pill"><span class="live-dot"></span><span id="livePrice">Live</span></span>
     </div>
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
@@ -1019,9 +1016,6 @@
       state.bars = data.bars || [];
       state.precision = data.precision || 5;
       state.activeSetup = (data.setups || []).find((s) => s.status === "Pending @ 0.81") || (data.setups || [])[0] || null;
-      if (state.bars.length) {
-        document.getElementById("livePrice").textContent = state.bars[state.bars.length - 1].close.toFixed(state.precision);
-      }
 
       candleSeries.applyOptions({ priceFormat: { type: "price", precision: state.precision, minMove: 1 / 10 ** state.precision } });
       candleSeries.setData(state.bars);
