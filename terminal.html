@@ -151,28 +151,28 @@
     #chart { width: 100%; height: 100%; }
     #overlay { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 
-    /* Movable Floating Toolbar */
-    .fav-bar {
-      position: absolute;
-      bottom: 36px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 18;
+    /* Footer Drawing Toolbar */
+    .tool-footer {
+      padding: 0 10px 8px;
       display: flex;
       align-items: center;
-      gap: 2px;
+      flex-shrink: 0;
+    }
+    .fav-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px 6px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+      border-radius: 12px;
+      padding: 4px 8px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
       user-select: none;
     }
-    .fav-grip { cursor: grab; color: var(--muted); padding: 3px 4px; font-size: 12px; }
     .fav-btn {
       width: 28px;
       height: 28px;
-      border-radius: 6px;
+      border-radius: 7px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text);
@@ -182,7 +182,8 @@
       justify-content: center;
     }
     .fav-btn:hover { background: var(--hover); }
-    .fav-btn.active { background: var(--active); border-color: var(--blue); color: var(--blue); }
+    .fav-btn.active { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+    #magnetBtn.active { background: rgba(199, 178, 120, 0.22); border-color: rgba(199, 178, 120, 0.55); color: #a17d22; }
     .fav-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .fav-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
 
@@ -452,6 +453,10 @@
     <div class="set-row"><span>Theme</span><button class="pill-btn" id="themeBtn">Dark Mode</button></div>
     <div class="set-row"><span>Bullish Candle</span><input type="color" id="bullColor" value="#c7b278" /></div>
     <div class="set-row"><span>Bearish Candle</span><input type="color" id="bearColor" value="#1e222d" /></div>
+    <div class="set-row"><span>Fib Lines (0 / 1)</span><input type="color" id="fibColor" value="#8c919e" /></div>
+    <div class="set-row"><span>Fib Entry (0.75/0.81)</span><input type="color" id="fibEntryColor" value="#c7b278" /></div>
+    <div class="set-row"><span>Position TP Zone</span><input type="color" id="posTpColor" value="#c7b278" /></div>
+    <div class="set-row"><span>Position SL Zone</span><input type="color" id="posSlColor" value="#2962ff" /></div>
     <div class="set-row"><label for="autoOverlayChk">Strategy Markings</label><input type="checkbox" id="autoOverlayChk" checked /></div>
     <div class="set-row"><label for="gridChk">Grid Lines</label><input type="checkbox" id="gridChk" /></div>
   </div>
@@ -462,24 +467,6 @@
       <div class="text-pop" id="textPop" hidden>
         <input type="text" id="textInput" placeholder="Label text..." />
         <button class="pill-btn solid" id="textOkBtn">Add</button>
-      </div>
-
-      <div class="fav-bar" id="favBar">
-        <span class="fav-grip" id="favGrip" title="Drag toolbar">⋮⋮</span>
-        <button class="fav-btn active" data-tool="cursor" title="Move (Esc)"><svg viewBox="0 0 24 24"><path d="M5 3l14 9-6 2-3 6z"/></svg></button>
-        <button class="fav-btn" id="magnetBtn" title="Magnet (OHLC Snap)"><svg viewBox="0 0 24 24"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M6 8h3M15 8h3"/></svg></button>
-        <div class="fav-sep"></div>
-        <button class="fav-btn" data-tool="trend" title="Trendline"><svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5L17.5 6.5"/></svg></button>
-        <button class="fav-btn" data-tool="hray" title="Horizontal Ray"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><path d="M7 12h14"/></svg></button>
-        <button class="fav-btn" data-tool="rect" title="Rectangle"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
-        <button class="fav-btn" data-tool="long" title="Long Position"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><text x="9" y="15" font-size="9" stroke="none" fill="currentColor">L</text></svg></button>
-        <button class="fav-btn" data-tool="short" title="Short Position"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><text x="9" y="15" font-size="9" stroke="none" fill="currentColor">S</text></svg></button>
-        <button class="fav-btn" data-tool="path" title="Path"><svg viewBox="0 0 24 24"><circle cx="4" cy="17" r="1.5"/><circle cx="10" cy="9" r="1.5"/><circle cx="15" cy="14" r="1.5"/><path d="M5 16l4-6 5 4 5-7"/></svg></button>
-        <button class="fav-btn" data-tool="text" title="Text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg></button>
-        <button class="fav-btn" data-tool="fib" title="Fib Retracement"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
-        <div class="fav-sep"></div>
-        <button class="fav-btn" id="undoDrawBtn" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
-        <button class="fav-btn" id="clearDrawBtn" title="Clear Drawings"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
       </div>
 
       <div id="chart"></div>
@@ -520,6 +507,25 @@
     </aside>
   </main>
 
+  <footer class="tool-footer">
+    <div class="fav-bar" id="favBar">
+      <button class="fav-btn active" data-tool="cursor" title="Move (Esc)"><svg viewBox="0 0 24 24"><path d="M5 3l14 9-6 2-3 6z"/></svg></button>
+      <div class="fav-sep"></div>
+      <button class="fav-btn" data-tool="trend" title="Trendline"><svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5L17.5 6.5"/></svg></button>
+      <button class="fav-btn" data-tool="hray" title="Horizontal Ray"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><path d="M7 12h14"/></svg></button>
+      <button class="fav-btn" data-tool="rect" title="Rectangle"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+      <button class="fav-btn" data-tool="long" title="Long Position"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><text x="9" y="15" font-size="9" stroke="none" fill="currentColor">L</text></svg></button>
+      <button class="fav-btn" data-tool="short" title="Short Position"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><text x="9" y="15" font-size="9" stroke="none" fill="currentColor">S</text></svg></button>
+      <button class="fav-btn" data-tool="path" title="Path"><svg viewBox="0 0 24 24"><circle cx="4" cy="17" r="1.5"/><circle cx="10" cy="9" r="1.5"/><circle cx="15" cy="14" r="1.5"/><path d="M5 16l4-6 5 4 5-7"/></svg></button>
+      <button class="fav-btn" data-tool="text" title="Text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg></button>
+      <button class="fav-btn" data-tool="fib" title="Fib Retracement"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
+      <div class="fav-sep"></div>
+      <button class="fav-btn" id="magnetBtn" title="Magnet (OHLC Snap)"><svg viewBox="0 0 24 24"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M6 8h3M15 8h3"/></svg></button>
+      <button class="fav-btn" id="undoDrawBtn" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
+      <button class="fav-btn" id="clearDrawBtn" title="Clear Drawings"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+    </div>
+  </footer>
+
   <!-- Manual Rejection Modal (ZERO dropdowns or checkboxes) -->
   <div class="modal-backdrop" id="rejectModal" hidden>
     <div class="modal">
@@ -546,6 +552,10 @@
       theme: savedPrefs.theme || "light",
       bullColor: savedPrefs.bullColor || "#c7b278",
       bearColor: savedPrefs.bearColor || "#1e222d",
+      fibColor: savedPrefs.fibColor || "#8c919e",
+      fibEntryColor: savedPrefs.fibEntryColor || "#c7b278",
+      posTpColor: savedPrefs.posTpColor || "#c7b278",
+      posSlColor: savedPrefs.posSlColor || "#2962ff",
       autoOverlay: savedPrefs.autoOverlay !== false,
       showGrid: !!savedPrefs.showGrid,
       magnet: !!savedPrefs.magnet,
@@ -589,12 +599,23 @@
       wickDownColor: state.bearColor,
     });
 
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || "#8c919e").replace("#", "");
+      if (clean.length !== 6) return `rgba(140, 145, 158, ${alpha})`;
+      const r = parseInt(clean.slice(0, 2), 16), g = parseInt(clean.slice(2, 4), 16), b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
     function savePrefs() {
       localStorage.setItem(PREFS_KEY, JSON.stringify({
         entryLevel: state.entryLevel,
         theme: state.theme,
         bullColor: state.bullColor,
         bearColor: state.bearColor,
+        fibColor: state.fibColor,
+        fibEntryColor: state.fibEntryColor,
+        posTpColor: state.posTpColor,
+        posSlColor: state.posSlColor,
         autoOverlay: state.autoOverlay,
         showGrid: state.showGrid,
         magnet: state.magnet,
@@ -622,6 +643,10 @@
       document.getElementById("themeBtn").textContent = dark ? "Light Mode" : "Dark Mode";
       document.getElementById("bullColor").value = state.bullColor;
       document.getElementById("bearColor").value = state.bearColor;
+      document.getElementById("fibColor").value = state.fibColor;
+      document.getElementById("fibEntryColor").value = state.fibEntryColor;
+      document.getElementById("posTpColor").value = state.posTpColor;
+      document.getElementById("posSlColor").value = state.posSlColor;
       document.getElementById("autoOverlayChk").checked = state.autoOverlay;
       document.getElementById("gridChk").checked = state.showGrid;
       document.getElementById("magnetBtn").classList.toggle("active", state.magnet);
@@ -824,9 +849,9 @@
       const yTP = candleSeries.priceToCoordinate(g.tp);
       if (!c1 || !c2 || ySL === null || yTP === null) return;
       const x1 = Math.min(c1.x, c2.x), x2 = Math.max(c1.x, c2.x, x1 + 48), yE = c1.y;
-      ctx.fillStyle = "rgba(11, 135, 91, 0.2)";
+      ctx.fillStyle = hexToRgba(state.posTpColor, 0.2);
       ctx.fillRect(x1, Math.min(yE, yTP), x2 - x1, Math.abs(yTP - yE));
-      ctx.fillStyle = "rgba(217, 45, 32, 0.2)";
+      ctx.fillStyle = hexToRgba(state.posSlColor, 0.2);
       ctx.fillRect(x1, Math.min(yE, ySL), x2 - x1, Math.abs(ySL - yE));
       ctx.strokeStyle = "#787b86";
       ctx.lineWidth = 1;
@@ -866,7 +891,8 @@
       ctx.clearRect(0, 0, w, h);
 
       const styles = getComputedStyle(document.documentElement);
-      const fibColor = styles.getPropertyValue("--fib-line").trim() || "#8c919e";
+      const fibColor = state.fibColor || styles.getPropertyValue("--fib-line").trim() || "#8c919e";
+      const fibEntryColor = state.fibEntryColor || "#c7b278";
       const arrowColor = styles.getPropertyValue("--arrow-line").trim() || "#14171f";
       const ts = chart.timeScale();
       const plotMaxX = w - (chart.priceScale("right").width() || 60) - 6;
@@ -896,9 +922,9 @@
           const x2 = Math.max(x1 + 80, Math.min(plotMaxX, (xLast !== null ? xLast : xSw + 120) + 60));
           const boxX1 = x1 + (x2 - x1) * 0.45, boxX2 = x2 - 8;
 
-          ctx.fillStyle = "rgba(41, 98, 255, 0.18)";
+          ctx.fillStyle = hexToRgba(state.posSlColor, 0.18);
           ctx.fillRect(boxX1, Math.min(yEntry, ySL), boxX2 - boxX1, Math.abs(ySL - yEntry));
-          ctx.fillStyle = "rgba(199, 178, 120, 0.16)";
+          ctx.fillStyle = hexToRgba(state.posTpColor, 0.18);
           ctx.fillRect(boxX1, Math.min(yEntry, yTP), boxX2 - boxX1, Math.abs(yTP - yEntry));
 
           ctx.font = "10.5px -apple-system, BlinkMacSystemFont, sans-serif";
@@ -906,7 +932,7 @@
           ctx.textBaseline = "bottom";
           for (const f of [
             { y: ySL, label: "1", c: fibColor },
-            { y: yEntry, label: String(state.entryLevel), c: "#c7b278" },
+            { y: yEntry, label: String(state.entryLevel), c: fibEntryColor },
             { y: yTP, label: "0", c: fibColor },
           ]) {
             ctx.strokeStyle = f.c;
@@ -1273,22 +1299,6 @@
     document.getElementById("textOkBtn").addEventListener("click", commitText);
     document.getElementById("textInput").addEventListener("keydown", (e) => { if (e.key === "Enter") commitText(); if (e.key === "Escape") setTool("cursor"); });
 
-    const favBar = document.getElementById("favBar"), favGrip = document.getElementById("favGrip");
-    let dragInfo = null;
-    favGrip.addEventListener("mousedown", (e) => {
-      const r = favBar.getBoundingClientRect(), p = chartWrap.getBoundingClientRect();
-      favBar.style.transform = "none"; favBar.style.bottom = "auto";
-      favBar.style.left = `${r.left - p.left}px`; favBar.style.top = `${r.top - p.top}px`;
-      dragInfo = { dx: e.clientX - (r.left - p.left), dy: e.clientY - (r.top - p.top) };
-    });
-    window.addEventListener("mousemove", (e) => {
-      if (!dragInfo) return;
-      const p = chartWrap.getBoundingClientRect();
-      favBar.style.left = `${Math.max(4, Math.min(p.width - favBar.offsetWidth - 4, e.clientX - dragInfo.dx))}px`;
-      favBar.style.top = `${Math.max(4, Math.min(p.height - favBar.offsetHeight - 4, e.clientY - dragInfo.dy))}px`;
-    });
-    window.addEventListener("mouseup", () => { dragInfo = null; });
-
     document.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool)));
     document.getElementById("magnetBtn").addEventListener("click", () => { state.magnet = !state.magnet; savePrefs(); applyVisualPrefs(); });
     document.getElementById("undoDrawBtn").addEventListener("click", () => { const list = getUserDrawings(); if (list.length) { list.pop(); saveUserDrawings(list); drawOverlay(); } });
@@ -1299,6 +1309,10 @@
     document.getElementById("themeBtn").addEventListener("click", () => { state.theme = state.theme === "light" ? "dark" : "light"; savePrefs(); applyVisualPrefs(); });
     document.getElementById("bullColor").addEventListener("input", (e) => { state.bullColor = e.target.value; savePrefs(); applyVisualPrefs(); });
     document.getElementById("bearColor").addEventListener("input", (e) => { state.bearColor = e.target.value; savePrefs(); applyVisualPrefs(); });
+    document.getElementById("fibColor").addEventListener("input", (e) => { state.fibColor = e.target.value; savePrefs(); applyVisualPrefs(); });
+    document.getElementById("fibEntryColor").addEventListener("input", (e) => { state.fibEntryColor = e.target.value; savePrefs(); applyVisualPrefs(); });
+    document.getElementById("posTpColor").addEventListener("input", (e) => { state.posTpColor = e.target.value; savePrefs(); applyVisualPrefs(); });
+    document.getElementById("posSlColor").addEventListener("input", (e) => { state.posSlColor = e.target.value; savePrefs(); applyVisualPrefs(); });
     document.getElementById("autoOverlayChk").addEventListener("change", (e) => { state.autoOverlay = e.target.checked; savePrefs(); applyVisualPrefs(); });
     document.getElementById("gridChk").addEventListener("change", (e) => { state.showGrid = e.target.checked; savePrefs(); applyVisualPrefs(); });
     document.querySelectorAll("[data-tf]").forEach((b) => b.addEventListener("click", () => loadChart(state.pair, b.dataset.tf, true, false)));
