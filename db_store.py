@@ -172,6 +172,47 @@ class SupabaseStore:
         else:
             raise ValueError(f"Unknown outbox op: {op_name}")
 
+    def upsert_setups_batch(self, setups: list[dict[str, Any]]) -> int:
+        """Persist a full scan batch in a single transaction (falls back to outbox on error)."""
+        if not setups:
+            return 0
+        for s in setups:
+            validate_setup_payload(s)
+
+        def _op(conn: psycopg.Connection) -> None:
+            with conn.cursor() as cur:
+                cur.executemany(
+                    """
+                    INSERT INTO setups (
+                        setup_id, pair, timeframe, direction,
+                        lq_grab_level, lq_grab_ts, swing_extreme_ts,
+                        bos_level, bos_ts, entry_075, entry_081, sl_100, tp_000,
+                        fvg_zone, fvg_pips, range_pips, bars_waiting,
+                        session, session_end_utc, htf_confluence, tv_url
+                    ) VALUES (
+                        %(setup_id)s, %(pair)s, %(timeframe)s, %(direction)s,
+                        %(lq_grab_level)s, %(lq_grab_ts)s, %(swing_extreme_ts)s,
+                        %(bos_level)s, %(bos_ts)s, %(entry_075)s, %(entry_081)s, %(sl_100)s, %(tp_000)s,
+                        %(fvg_zone)s, %(fvg_pips)s, %(range_pips)s, %(bars_waiting)s,
+                        %(session)s, %(session_end_utc)s, %(htf_confluence)s, %(tv_url)s
+                    )
+                    ON CONFLICT (setup_id) DO UPDATE SET
+                        bars_waiting = EXCLUDED.bars_waiting,
+                        htf_confluence = EXCLUDED.htf_confluence
+                    """,
+                    setups,
+                )
+            conn.commit()
+
+        try:
+            self.flush_outbox()
+            self._with_retry(_op)
+            return len(setups)
+        except Exception:
+            for s in setups:
+                self._enqueue_outbox("upsert_setup", s)
+            return 0
+
     def upsert_setup(self, setup: dict[str, Any]) -> bool:
         validate_setup_payload(setup)
         try:

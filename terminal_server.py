@@ -118,33 +118,45 @@ def fetch_chart_candles(pair: str, tf: str, max_bars: int = 220, use_cache: bool
 TERMINAL_TIMEFRAMES = ("4h", "1h", "30m")
 
 
-def scan_pair_tf(pair: str, tf: str) -> list[fs.Setup]:
-    candles = fetch_chart_candles(pair, tf, max_bars=220, use_cache=False)
+def _scan_pair_all_tfs(pair: str) -> tuple[list[fs.Setup], list[str]]:
     found: list[fs.Setup] = []
-    for fn in (fs.scan_bearish, fs.scan_bullish):
-        res = fn(pair, tf, candles[-110:])
-        if res:
-            found.append(res)
-    return found
+    errs: list[str] = []
+    for tf in ("1h", "30m"):
+        try:
+            candles = fetch_chart_candles(pair, tf, max_bars=220, use_cache=False)
+            for fn in (fs.scan_bearish, fs.scan_bullish):
+                res = fn(pair, tf, candles[-110:])
+                if res:
+                    found.append(res)
+        except Exception as exc:
+            errs.append(f"{pair} {tf}: {exc}")
+    # 4h was already populated in _CANDLE_CACHE by the 1h fetch above!
+    try:
+        h4_candles = fetch_chart_candles(pair, "4h", max_bars=220, use_cache=True)
+        for fn in (fs.scan_bearish, fs.scan_bullish):
+            res = fn(pair, "4h", h4_candles[-110:])
+            if res:
+                found.append(res)
+    except Exception as exc:
+        errs.append(f"{pair} 4h: {exc}")
+    return found, errs
 
 
 def run_full_scan() -> dict:
-    """Run parallel 24-pair scan (4h, 1h & 30m) and persist to scan_shortlist.json."""
+    """Run parallel 24-pair scan (4h, 1h & 30m) and persist to scan_shortlist.json + Supabase."""
     setups: list[fs.Setup] = []
     errors: list[str] = []
 
     with ThreadPoolExecutor(max_workers=12) as pool:
-        futures = {
-            pool.submit(scan_pair_tf, pair, tf): (pair, tf)
-            for pair in fs.FOREX_PAIRS
-            for tf in TERMINAL_TIMEFRAMES
-        }
+        futures = {pool.submit(_scan_pair_all_tfs, pair): pair for pair in fs.FOREX_PAIRS}
         for fut in as_completed(futures):
-            pair, tf = futures[fut]
+            pair = futures[fut]
             try:
-                setups.extend(fut.result())
+                f_setups, f_errs = fut.result()
+                setups.extend(f_setups)
+                errors.extend(f_errs)
             except Exception as exc:
-                errors.append(f"{pair} {tf}: {exc}")
+                errors.append(f"{pair}: {exc}")
 
     setups.sort(key=lambda s: (s.distance_pips, s.bars_waiting))
     enriched_list: list[dict] = []
@@ -153,12 +165,7 @@ def run_full_scan() -> dict:
         with _CACHE_LOCK:
             h4_hit = _CANDLE_CACHE.get((s.pair, "4h"))
         h4_bars = h4_hit[1] if h4_hit else None
-        enriched = sm.enrich_setup(raw, h4_bars)
-        enriched_list.append(enriched)
-        try:
-            STORE.upsert_setup(enriched)
-        except Exception:
-            pass
+        enriched_list.append(sm.enrich_setup(raw, h4_bars))
 
     payload = {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
@@ -168,6 +175,7 @@ def run_full_scan() -> dict:
         "errors": errors,
     }
     SCAN_FILE.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    threading.Thread(target=STORE.upsert_setups_batch, args=(enriched_list,), daemon=True).start()
     return payload
 
 
