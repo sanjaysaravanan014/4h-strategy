@@ -274,19 +274,19 @@
     .tabs {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       padding: 2px 0;
     }
     .tab-btn {
-      width: 32px;
-      height: 32px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       padding: 0;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 9.5px;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -298,6 +298,28 @@
     .tab-btn.active { background: var(--accent); color: var(--surface); border-color: var(--accent); }
     .tab-btn.star-tab { color: #ff4d4f; }
     .tab-btn.star-tab.active { background: rgba(255, 77, 79, 0.14); color: #ff4d4f; border-color: #ff4d4f; }
+    .wl-sec-head {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 7px 6px 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .flag-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      color: var(--muted);
+      opacity: 0.35;
+      display: inline-flex;
+      align-items: center;
+      transition: opacity 0.12s, color 0.12s;
+    }
+    .wl-row:hover .flag-btn { opacity: 0.8; }
+    .flag-btn.flagged { color: #eab308; opacity: 1; }
     .search-row { display: flex; gap: 5px; }
     .search-box {
       flex: 1;
@@ -467,13 +489,11 @@
           <span id="scanMeta">—</span>
         </div>
         <div class="tabs">
-          <button class="tab-btn star-tab" data-tab="starred" title="Starred (0)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V4z"/></svg>
+          <button class="tab-btn star-tab" data-tab="starred" title="Flagged &amp; Starred">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V4z"/></svg>
           </button>
-          <button class="tab-btn active" data-tab="all" title="All Pairs (24)">All</button>
-          <button class="tab-btn" data-tab="4h" title="4h Setups (0)">4h</button>
-          <button class="tab-btn" data-tab="1h" title="1h Setups (0)">1h</button>
-          <button class="tab-btn" data-tab="30m" title="30m Setups (0)">30m</button>
+          <button class="tab-btn active" data-tab="scanned" title="Scanned Setups">Scan</button>
+          <button class="tab-btn" data-tab="all" title="All Pairs (24)">All</button>
         </div>
         <div class="search-row">
           <input class="search-box" id="searchInput" type="search" placeholder="Search... (Space = Next)" />
@@ -517,7 +537,7 @@
       pair: "EUR/USD",
       tf: "30m",
       entryLevel: savedPrefs.entryLevel || 0.81,
-      tab: "all",
+      tab: "scanned",
       theme: savedPrefs.theme || "light",
       bullColor: savedPrefs.bullColor || "#c7b278",
       bearColor: savedPrefs.bearColor || "#1e222d",
@@ -527,6 +547,7 @@
       pairs: [],
       setups: [],
       starred: [],
+      flagged: JSON.parse(localStorage.getItem("fx_flagged_pairs_v1") || "[]"),
       bars: [],
       activeSetup: null,
       precision: 5,
@@ -1010,55 +1031,88 @@
       });
     }
 
+    function toggleFlag(pair, ev) {
+      ev.stopPropagation();
+      const idx = state.flagged.indexOf(pair);
+      if (idx >= 0) state.flagged.splice(idx, 1);
+      else state.flagged.push(pair);
+      localStorage.setItem("fx_flagged_pairs_v1", JSON.stringify(state.flagged));
+      renderWatchlist();
+    }
+
+    function renderRowHtml({ pair, setup, targetTf }) {
+      const isStarred = state.starred.includes(pair);
+      const isFlagged = state.flagged.includes(pair);
+      const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
+      const selected = pair === state.pair && rowTf === state.tf;
+      const dirPill = setup ? `<span class="pill ${setup.direction === "Long" ? "buy" : "sell"}">${setup.direction === "Long" ? "BUY" : "SELL"}</span>` : "";
+      const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : "";
+      const flagSvg = isFlagged
+        ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3v18h2v-7h10l-2-4 2-4H7V3H5z"/></svg>`
+        : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4h12l-2 4 2 4H5"/></svg>`;
+      return `
+        <div class="wl-row ${selected ? "selected" : ""}" data-pair="${pair}" data-tf="${rowTf}">
+          <div class="wl-left">
+            <button class="flag-btn ${isFlagged ? "flagged" : ""}" data-flag="${pair}" title="${isFlagged ? "Unflag" : "Flag pair"}">${flagSvg}</button>
+            <strong>${pair.replace("/", "")}</strong>
+            ${dirPill}
+          </div>
+          <div class="wl-right">
+            <button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}">★</button>
+            ${tfPill}
+          </div>
+        </div>
+      `;
+    }
+
     function renderWatchlist() {
-      const s4h = pendingByTf("4h"), s1h = pendingByTf("1h"), s30m = pendingByTf("30m");
       const setTabTitle = (tab, label) => {
         const el = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
         if (el) el.title = label;
       };
+      setTabTitle("scanned", `Scanned (${state.setups.length})`);
       setTabTitle("all", `All Pairs (${state.pairs.length})`);
-      setTabTitle("4h", `4h Setups (${s4h.length})`);
-      setTabTitle("1h", `1h Setups (${s1h.length})`);
-      setTabTitle("30m", `30m Setups (${s30m.length})`);
-      setTabTitle("starred", `Starred (${state.starred.length})`);
+      setTabTitle("starred", `Flagged (${state.flagged.length}) / Starred (${state.starred.length})`);
       document.getElementById("clearStarsBtn").hidden = state.tab !== "starred" || state.starred.length === 0;
 
-      let rows = [];
-      if (state.tab === "all") rows = state.pairs.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
-      else if (state.tab === "4h") rows = s4h.map((s) => ({ pair: s.pair, setup: s, targetTf: "4h" }));
-      else if (state.tab === "1h") rows = s1h.map((s) => ({ pair: s.pair, setup: s, targetTf: "1h" }));
-      else if (state.tab === "30m") rows = s30m.map((s) => ({ pair: s.pair, setup: s, targetTf: "30m" }));
-      else rows = state.starred.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
-
       const q = state.search.trim().toUpperCase();
+      let rows = [];
+      if (state.tab === "scanned") {
+        rows = state.setups.map((s) => ({ pair: s.pair, setup: s, targetTf: s.timeframe }));
+      } else if (state.tab === "all") {
+        rows = state.pairs.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
+      } else {
+        const combined = [...new Set([...state.flagged, ...state.starred])];
+        rows = combined.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
+      }
       if (q) rows = rows.filter((r) => r.pair.includes(q));
       state.visibleRows = rows;
 
+      const flaggedRows = rows.filter((r) => state.flagged.includes(r.pair));
+      const otherRows = rows.filter((r) => !state.flagged.includes(r.pair));
+
       const body = document.getElementById("watchlistBody");
-      body.innerHTML = rows.map(({ pair, setup, targetTf }) => {
-        const isStarred = state.starred.includes(pair);
-        const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
-        const selected = pair === state.pair && rowTf === state.tf;
-        const dirPill = setup ? `<span class="pill ${setup.direction === "Long" ? "buy" : "sell"}">${setup.direction === "Long" ? "BUY" : "SELL"}</span>` : "";
-        const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : "";
-        const pips = setup ? `${computeDistancePips(setup)}p` : "—";
-        return `
-          <div class="wl-row ${selected ? "selected" : ""}" data-pair="${pair}" data-tf="${rowTf}">
-            <div class="wl-left">
-              <strong>${pair.replace("/", "")}</strong>
-              ${dirPill}
-            </div>
-            <div class="wl-right">
-              ${tfPill}
-              <span>${pips}</span>
-              <button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}">★</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+      if (state.tab === "scanned") {
+        let html = "";
+        if (flaggedRows.length) {
+          html += `<div class="wl-sec-head">Flagged · ${flaggedRows.length}</div>` + flaggedRows.map(renderRowHtml).join("");
+        }
+        html += `<div class="wl-sec-head">Scanned · ${otherRows.length}</div>` + (otherRows.length ? otherRows.map(renderRowHtml).join("") : `<div style="padding:10px 6px;font-size:11.5px;color:var(--muted)">No unflagged setups.</div>`);
+        body.innerHTML = html;
+      } else if (state.tab === "all") {
+        let html = "";
+        if (flaggedRows.length) {
+          html += `<div class="wl-sec-head">Flagged · ${flaggedRows.length}</div>` + flaggedRows.map(renderRowHtml).join("");
+        }
+        html += `<div class="wl-sec-head">All Pairs · ${otherRows.length}</div>` + otherRows.map(renderRowHtml).join("");
+        body.innerHTML = html;
+      } else {
+        body.innerHTML = rows.length ? rows.map(renderRowHtml).join("") : `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged or starred pairs yet.</div>`;
+      }
 
       body.querySelectorAll(".wl-row").forEach((r) => r.addEventListener("click", () => loadChart(r.dataset.pair, r.dataset.tf, true)));
       body.querySelectorAll("[data-star]").forEach((b) => b.addEventListener("click", (ev) => toggleStar(b.dataset.star, ev)));
+      body.querySelectorAll("[data-flag]").forEach((b) => b.addEventListener("click", (ev) => toggleFlag(b.dataset.flag, ev)));
     }
 
     async function runScan(fresh = false) {
@@ -1126,12 +1180,27 @@
         if (!c1 || !c2 || ySL === null || yTP === null) continue;
         const x1 = Math.min(c1.x, c2.x), x2 = Math.max(c1.x, c2.x, x1 + 48), xm = (x1 + x2) / 2;
         const near = (hx, hy) => Math.hypot(mx - hx, my - hy) <= 10;
+        const minY = Math.min(yTP, ySL, c1.y), maxY = Math.max(yTP, ySL, c1.y);
         let mode = null;
-        if (near(xm, yTP)) mode = "tp"; else if (near(xm, ySL)) mode = "sl"; else if (near(x1, c1.y)) mode = "entry"; else if (near(x2, c1.y)) mode = "width";
+        if (near(xm, yTP)) mode = "tp";
+        else if (near(xm, ySL)) mode = "sl";
+        else if (near(x1, c1.y)) mode = "entry";
+        else if (near(x2, c1.y)) mode = "width";
+        else if (mx >= x1 && mx <= x2 && my >= minY && my <= maxY) mode = "move";
         if (mode) {
-          ev.stopPropagation(); posDrag = { idx: i, mode, list };
+          ev.stopPropagation();
+          const pt = coordToPoint(mx, my);
           d.entry = g.entry; d.sl = g.sl; d.tp = g.tp; d.t1 = g.t1; d.t2 = g.t2;
+          posDrag = {
+            idx: i,
+            mode,
+            list,
+            startTime: pt ? pt.time : g.t1,
+            startPrice: pt ? pt.price : g.entry,
+            orig: { entry: g.entry, sl: g.sl, tp: g.tp, t1: g.t1, t2: g.t2 },
+          };
           chart.applyOptions({ handleScroll: false, handleScale: false });
+          chartWrap.style.cursor = mode === "move" ? "grabbing" : "default";
           return;
         }
       }
@@ -1146,11 +1215,21 @@
       else if (posDrag.mode === "sl") d.sl = pt.price;
       else if (posDrag.mode === "entry") d.entry = pt.price;
       else if (posDrag.mode === "width") d.t2 = Math.max(d.t1 + 60, pt.time);
+      else if (posDrag.mode === "move") {
+        const dt = pt.time - posDrag.startTime;
+        const dp = pt.price - posDrag.startPrice;
+        d.entry = posDrag.orig.entry + dp;
+        d.sl = posDrag.orig.sl + dp;
+        d.tp = posDrag.orig.tp + dp;
+        d.t1 = posDrag.orig.t1 + dt;
+        d.t2 = posDrag.orig.t2 + dt;
+      }
       drawOverlay();
     });
     window.addEventListener("mouseup", () => {
       if (!posDrag) return;
       saveUserDrawings(posDrag.list); posDrag = null;
+      chartWrap.style.cursor = "";
       chart.applyOptions({ handleScroll: true, handleScale: true });
     });
 
