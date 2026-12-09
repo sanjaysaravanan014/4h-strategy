@@ -20,6 +20,7 @@
       --gold: #c7b278;
       --hover: #f3f1ea;
       --active: #eef2ff;
+      --wl-bg: #f9f8f4;
       --fib-line: #8c919e;
       --arrow-line: #14171f;
     }
@@ -32,6 +33,7 @@
       --accent: #e4e7ef;
       --hover: #1e2330;
       --active: #232b3e;
+      --wl-bg: #161a23;
       --fib-line: #8a909e;
       --arrow-line: #e4e7ef;
     }
@@ -276,6 +278,7 @@
       flex: 1;
       min-height: 0;
       padding: 10px;
+      background: var(--wl-bg);
     }
     .tabs {
       display: flex;
@@ -370,7 +373,7 @@
     }
     .pill.buy { background: rgba(11, 135, 91, 0.14); color: var(--green); }
     .pill.sell { background: rgba(217, 45, 32, 0.14); color: var(--red); }
-    .pill.tf { background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+    .pill.tf { background: var(--surface); border: 1px solid var(--border); color: var(--muted); min-width: 34px; text-align: center; }
     .star-btn { background: none; border: none; cursor: pointer; font-size: 13px; color: var(--muted); }
     .star-btn.starred { color: #f59e0b; }
 
@@ -484,7 +487,7 @@
           <button class="tab-btn star-tab" data-tab="starred" title="Flagged &amp; Starred">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V4z"/></svg>
           </button>
-          <button class="tab-btn active" data-tab="scanned" title="Scanned Setups">Scan</button>
+          <button class="tab-btn active" data-tab="scanned" title="Scanned Setups">S</button>
           <button class="tab-btn" data-tab="all" title="All Pairs (24)">All</button>
         </div>
         <div class="search-row">
@@ -1077,8 +1080,7 @@
       const isStarred = state.starred.includes(pair);
       const isFlagged = state.flagged.includes(fKey);
       const selected = pair === state.pair && rowTf === state.tf;
-      const dirPill = setup ? `<span class="pill ${setup.direction === "Long" ? "buy" : "sell"}">${setup.direction === "Long" ? "BUY" : "SELL"}</span>` : "";
-      const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : "");
+      const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : `<span class="pill tf" style="opacity:0.4">—</span>`);
       const flagSvg = isFlagged
         ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3v18h2v-7h10l-2-4 2-4H7V3H5z"/></svg>`
         : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4h12l-2 4 2 4H5"/></svg>`;
@@ -1087,11 +1089,10 @@
           <div class="wl-left">
             <button class="flag-btn ${isFlagged ? "flagged" : ""}" data-flag="${fKey}" title="${isFlagged ? "Unflag" : "Flag this timeframe"}">${flagSvg}</button>
             <strong>${pair.replace("/", "")}</strong>
-            ${dirPill}
           </div>
           <div class="wl-right">
-            <button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}">★</button>
             ${tfPill}
+            <button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}">★</button>
           </div>
         </div>
       `;
@@ -1131,11 +1132,11 @@
         }
       }
       if (q) rows = rows.filter((r) => r.pair.includes(q));
-      state.visibleRows = rows;
 
       const rowFlagKey = (r) => `${r.pair}|${r.targetTf || (r.setup ? r.setup.timeframe : state.tf)}`;
       const flaggedRows = rows.filter((r) => state.flagged.includes(rowFlagKey(r)));
       const otherRows = rows.filter((r) => !state.flagged.includes(rowFlagKey(r)));
+      state.visibleRows = state.tab === "starred" ? rows : [...flaggedRows, ...otherRows];
 
       const body = document.getElementById("watchlistBody");
       if (state.tab === "scanned") {
@@ -1344,14 +1345,17 @@
       if (e.key === "Enter" && state.tool === "path" && state.draft?.pts?.length >= 2) {
         const list = getUserDrawings(); list.push({ type: "path", pts: state.draft.pts }); saveUserDrawings(list); setTool("cursor"); return;
       }
-      if (e.code === "Space") {
+      if (e.code === "Space" || e.key === " ") {
         e.preventDefault();
+        if (document.activeElement && document.activeElement.tagName === "BUTTON") document.activeElement.blur();
         if (!state.visibleRows.length) return;
-        const curIdx = state.visibleRows.findIndex((r) => r.pair === state.pair);
+        const rowTf = (r) => r.targetTf || (r.setup ? r.setup.timeframe : state.tf);
+        let curIdx = state.visibleRows.findIndex((r) => r.pair === state.pair && rowTf(r) === state.tf);
+        if (curIdx < 0) curIdx = state.visibleRows.findIndex((r) => r.pair === state.pair);
         const next = state.visibleRows[(curIdx + 1) % state.visibleRows.length];
-        loadChart(next.pair, next.targetTf || (next.setup ? next.setup.timeframe : state.tf), true);
+        loadChart(next.pair, rowTf(next), true);
       }
-    });
+    }, true);
 
     chart.timeScale().subscribeVisibleTimeRangeChange(() => requestAnimationFrame(drawOverlay));
     chart.subscribeCrosshairMove(() => requestAnimationFrame(drawOverlay));
