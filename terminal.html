@@ -8,9 +8,9 @@
   <style>
     :root {
       color-scheme: light dark;
-      --bg: #f6f7f9;
+      --bg: #f5f4ef;
       --surface: #ffffff;
-      --border: #e6e8ee;
+      --border: #e7e5dd;
       --text: #14171f;
       --muted: #717684;
       --accent: #14171f;
@@ -18,7 +18,7 @@
       --green: #0b875b;
       --red: #d92d20;
       --gold: #c7b278;
-      --hover: #f2f4f8;
+      --hover: #f3f1ea;
       --active: #eef2ff;
       --fib-line: #8c919e;
       --arrow-line: #14171f;
@@ -47,39 +47,41 @@
       overflow: hidden;
     }
     header {
-      height: 44px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
+      height: 48px;
+      background: transparent;
+      border-bottom: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 12px;
+      padding: 6px 10px 0;
       gap: 10px;
       flex-shrink: 0;
     }
     .h-left, .h-right { display: flex; align-items: center; gap: 8px; }
     .pair-chip {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 7px;
-      background: var(--bg);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
       border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     }
     .tf-pills {
       display: inline-flex;
       gap: 2px;
-      background: var(--bg);
-      padding: 2px;
-      border-radius: 7px;
+      background: var(--surface);
+      padding: 3px;
+      border-radius: 999px;
       border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     }
     .seg-btn {
       border: none;
       background: transparent;
       color: var(--muted);
-      padding: 3px 9px;
-      border-radius: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -103,8 +105,8 @@
       font-family: inherit;
       font-size: 11px;
       font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
@@ -113,6 +115,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     }
     button.pill-btn:hover, a.pill-btn:hover { background: var(--hover); }
     button.pill-btn.solid {
@@ -142,6 +145,7 @@
       overflow: hidden;
       min-width: 0;
       min-height: 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
     }
     .chart-card.drawing { cursor: crosshair; }
     #chart { width: 100%; height: 100%; }
@@ -234,6 +238,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
     }
     .side-title {
       font-size: 10px;
