@@ -245,47 +245,26 @@
       justify-content: space-between;
       align-items: center;
     }
-    .score-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .score-ring {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      border: 2.5px solid var(--green);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 800;
+    .decision-card {
+      padding: 10px 12px;
+      gap: 8px;
       flex-shrink: 0;
     }
-    .score-ring.none { border-color: var(--border); color: var(--muted); }
-    .check-list {
+    .decision-meta {
       display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 11.5px;
-      border-top: 1px solid var(--border);
-      padding-top: 8px;
-    }
-    .check-item {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
     }
-    .check-ok { color: var(--green); font-weight: 700; }
-    .check-no { color: var(--muted); }
     .decision-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 2px;
+      gap: 8px;
     }
-    .btn-acc { background: rgba(11, 135, 91, 0.12); color: var(--green); border: 1px solid rgba(11, 135, 91, 0.3); padding: 5px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
-    .btn-rej { background: rgba(217, 45, 32, 0.1); color: var(--red); border: 1px solid rgba(217, 45, 32, 0.3); padding: 5px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-acc { background: rgba(11, 135, 91, 0.12); color: var(--green); border: 1px solid rgba(11, 135, 91, 0.3); padding: 7px 6px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .btn-rej { background: rgba(217, 45, 32, 0.1); color: var(--red); border: 1px solid rgba(217, 45, 32, 0.3); padding: 7px 6px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .btn-acc:disabled, .btn-rej:disabled { opacity: 0.4; cursor: not-allowed; }
 
     .scanner-card {
       flex: 1;
@@ -293,21 +272,32 @@
       padding: 10px;
     }
     .tabs {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
     }
     .tab-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
       border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--muted);
-      padding: 4px 2px;
-      border-radius: 5px;
-      font-size: 10.5px;
+      background: var(--surface);
+      color: var(--text);
+      padding: 0;
+      font-size: 11px;
       font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
     }
+    .tab-btn:hover { border-color: var(--muted); }
     .tab-btn.active { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+    .tab-btn.star-tab { color: #ff4d4f; }
+    .tab-btn.star-tab.active { background: rgba(255, 77, 79, 0.14); color: #ff4d4f; border-color: #ff4d4f; }
     .search-row { display: flex; gap: 5px; }
     .search-box {
       flex: 1;
@@ -470,33 +460,37 @@
     </section>
 
     <aside>
-      <!-- Clean Setup Scorecard Card -->
-      <section class="side-card" id="setupCard">
-        <div class="side-title">
-          <span>Setup Scorecard</span>
-          <span id="cardTfBadge">—</span>
-        </div>
-        <div id="setupCardBody" style="font-size:12px;color:var(--muted)">No active setup on this timeframe.</div>
-      </section>
-
-      <!-- Clean FX Scanner Watchlist Card -->
+      <!-- Top: Clean FX Scanner Watchlist Card -->
       <section class="side-card scanner-card">
         <div class="side-title">
-          <span>FX Scanner</span>
+          <span>Watchlist</span>
           <span id="scanMeta">—</span>
         </div>
         <div class="tabs">
-          <button class="tab-btn active" data-tab="all">All <span id="allCount">24</span></button>
-          <button class="tab-btn" data-tab="4h">4h <span id="c4h">0</span></button>
-          <button class="tab-btn" data-tab="1h">1h <span id="c1h">0</span></button>
-          <button class="tab-btn" data-tab="30m">30m <span id="c30m">0</span></button>
-          <button class="tab-btn" data-tab="starred">★ <span id="starCount">0</span></button>
+          <button class="tab-btn star-tab" data-tab="starred" title="Starred (0)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V4z"/></svg>
+          </button>
+          <button class="tab-btn active" data-tab="all" title="All Pairs (24)">All</button>
+          <button class="tab-btn" data-tab="4h" title="4h Setups (0)">4h</button>
+          <button class="tab-btn" data-tab="1h" title="1h Setups (0)">1h</button>
+          <button class="tab-btn" data-tab="30m" title="30m Setups (0)">30m</button>
         </div>
         <div class="search-row">
           <input class="search-box" id="searchInput" type="search" placeholder="Search... (Space = Next)" />
           <button class="clear-stars-btn" id="clearStarsBtn" hidden>Clear ★</button>
         </div>
         <div class="list-scroll" id="watchlistBody"></div>
+      </section>
+
+      <!-- Bottom: Simple Accept / Reject Card -->
+      <section class="side-card decision-card" id="decisionCard">
+        <div id="setupCardBody">
+          <div class="decision-meta"><span>No active setup</span><span>—</span></div>
+          <div class="decision-row" style="margin-top:8px">
+            <button class="btn-acc" disabled>ACCEPT</button>
+            <button class="btn-rej" disabled>REJECT</button>
+          </div>
+        </div>
       </section>
     </aside>
   </main>
@@ -689,35 +683,29 @@
 
     function updateScorecard() {
       const body = document.getElementById("setupCardBody");
-      const badge = document.getElementById("cardTfBadge");
       const s = state.activeSetup;
       if (!s) {
-        badge.textContent = state.tf;
-        body.innerHTML = `<div style="color:var(--muted);padding:6px 0">No active setup on ${state.pair} ${state.tf}.</div>`;
+        body.innerHTML = `
+          <div class="decision-meta"><span>No active setup on ${state.pair} ${state.tf}</span></div>
+          <div class="decision-row" style="margin-top:8px">
+            <button class="btn-acc" disabled>ACCEPT</button>
+            <button class="btn-rej" disabled>REJECT</button>
+          </div>
+        `;
         return;
       }
       const entry = computeEntry(s);
-      const dist = computeDistancePips(s);
       const isBuy = s.direction === "Long";
-      badge.textContent = `${s.timeframe} • ${dist}p`;
       body.innerHTML = `
-        <div class="score-row">
-          <div class="score-ring">100</div>
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:center;gap:6px">
-              <span class="pill ${isBuy ? "buy" : "sell"}">${isBuy ? "BUY" : "SELL"}</span>
-              <strong style="font-size:12px">${entry.toFixed(state.precision)}</strong>
-            </div>
-            <div style="font-size:11px;color:var(--muted);margin-top:2px">SL ${s.sl_100.toFixed(state.precision)} · TP ${s.tp_000.toFixed(state.precision)}</div>
-          </div>
+        <div class="decision-meta">
+          <span style="display:flex;align-items:center;gap:6px">
+            <strong style="color:var(--text)">${s.pair}</strong>
+            <span>${s.timeframe}</span>
+            <span class="pill ${isBuy ? "buy" : "sell"}">${isBuy ? "BUY" : "SELL"}</span>
+          </span>
+          <span>${entry.toFixed(state.precision)}</span>
         </div>
-        <div class="check-list">
-          <div class="check-item"><span>Break of Structure</span><span class="check-ok">✓</span></div>
-          <div class="check-item"><span>Liquidity Sweep</span><span class="check-ok">✓</span></div>
-          <div class="check-item"><span>Imbalance (FVG)</span><span class="check-ok">✓ ${s.fvg_zone}</span></div>
-          <div class="check-item"><span>Wait / Session</span><span>${s.bars_waiting} bars</span></div>
-        </div>
-        <div class="decision-row">
+        <div class="decision-row" style="margin-top:8px">
           <button class="btn-acc" id="cardAcceptBtn">ACCEPT</button>
           <button class="btn-rej" id="cardRejectBtn">REJECT</button>
         </div>
@@ -1014,11 +1002,15 @@
 
     function renderWatchlist() {
       const s4h = pendingByTf("4h"), s1h = pendingByTf("1h"), s30m = pendingByTf("30m");
-      document.getElementById("allCount").textContent = state.pairs.length;
-      document.getElementById("c4h").textContent = s4h.length;
-      document.getElementById("c1h").textContent = s1h.length;
-      document.getElementById("c30m").textContent = s30m.length;
-      document.getElementById("starCount").textContent = state.starred.length;
+      const setTabTitle = (tab, label) => {
+        const el = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+        if (el) el.title = label;
+      };
+      setTabTitle("all", `All Pairs (${state.pairs.length})`);
+      setTabTitle("4h", `4h Setups (${s4h.length})`);
+      setTabTitle("1h", `1h Setups (${s1h.length})`);
+      setTabTitle("30m", `30m Setups (${s30m.length})`);
+      setTabTitle("starred", `Starred (${state.starred.length})`);
       document.getElementById("clearStarsBtn").hidden = state.tab !== "starred" || state.starred.length === 0;
 
       let rows = [];
