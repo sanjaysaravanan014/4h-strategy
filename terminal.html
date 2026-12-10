@@ -1027,57 +1027,6 @@
       const plotMaxX = w - (chart.priceScale("right").width() || 60) - 6;
 
       const s = state.activeSetup;
-      if (state.autoOverlay && state.bars.length >= 12) {
-        const bars = state.bars;
-        const tol = pipUnit(state.pair) * 3.0;
-        const pivH = [], pivL = [];
-        for (let i = 2; i < bars.length - 2; i++) {
-          if (bars[i].high >= bars[i - 1].high && bars[i].high >= bars[i - 2].high && bars[i].high >= bars[i + 1].high && bars[i].high >= bars[i + 2].high) pivH.push(i);
-          if (bars[i].low <= bars[i - 1].low && bars[i].low <= bars[i - 2].low && bars[i].low <= bars[i + 1].low && bars[i].low <= bars[i + 2].low) pivL.push(i);
-        }
-        ctx.font = "600 9.5px -apple-system, BlinkMacSystemFont, sans-serif";
-        ctx.textAlign = "center";
-        for (let a = 0; a < pivH.length; a++) {
-          for (let b = a + 1; b < pivH.length; b++) {
-            const i1 = pivH[a], i2 = pivH[b];
-            if (i2 - i1 < 3 || i2 - i1 > 35) continue;
-            if (Math.abs(bars[i1].high - bars[i2].high) > tol) continue;
-            const lvl = Math.max(bars[i1].high, bars[i2].high);
-            let broken = false;
-            for (let k = i1 + 1; k < i2; k++) { if (bars[k].high > lvl + tol * 0.5) { broken = true; break; } }
-            if (broken) continue;
-            const x1 = ts.timeToCoordinate(bars[i1].time), x2 = ts.timeToCoordinate(bars[i2].time);
-            const y = candleSeries.priceToCoordinate(lvl);
-            if (x1 !== null && x2 !== null && y !== null && x2 > x1 + 6) {
-              drawArrow(x1, y, x2, y, arrowColor);
-              ctx.fillStyle = arrowColor;
-              ctx.textBaseline = "bottom";
-              ctx.fillText("EQH", (x1 + x2) / 2, y - 3);
-            }
-            break;
-          }
-        }
-        for (let a = 0; a < pivL.length; a++) {
-          for (let b = a + 1; b < pivL.length; b++) {
-            const i1 = pivL[a], i2 = pivL[b];
-            if (i2 - i1 < 3 || i2 - i1 > 35) continue;
-            if (Math.abs(bars[i1].low - bars[i2].low) > tol) continue;
-            const lvl = Math.min(bars[i1].low, bars[i2].low);
-            let broken = false;
-            for (let k = i1 + 1; k < i2; k++) { if (bars[k].low < lvl - tol * 0.5) { broken = true; break; } }
-            if (broken) continue;
-            const x1 = ts.timeToCoordinate(bars[i1].time), x2 = ts.timeToCoordinate(bars[i2].time);
-            const y = candleSeries.priceToCoordinate(lvl);
-            if (x1 !== null && x2 !== null && y !== null && x2 > x1 + 6) {
-              drawArrow(x1, y, x2, y, arrowColor);
-              ctx.fillStyle = arrowColor;
-              ctx.textBaseline = "top";
-              ctx.fillText("EQL", (x1 + x2) / 2, y + 3);
-            }
-            break;
-          }
-        }
-      }
       if (state.autoOverlay && s && state.bars.length) {
         const lastBarTime = state.bars[state.bars.length - 1].time;
         const lqT1 = Math.floor(s.lq_grab_ts / 1000);
