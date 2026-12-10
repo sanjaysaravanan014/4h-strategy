@@ -105,7 +105,7 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
 
     for idx_pos in range(len(p_highs) - 1, 0, -1):
         h2_idx = p_highs[idx_pos]
-        if len(candles) - 1 - h2_idx > 75:
+        if len(candles) - 1 - h2_idx > 65:
             break
         h2 = candles[h2_idx].high
 
@@ -142,7 +142,7 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
         if (h2 - swing_low) / p_unit < 20.0:
             continue  # Skip tiny choppy ranges (< 20 pips)
-        if sl_low_idx - h2_idx > 18 or (len(candles) - 1 - sl_low_idx) > 48:
+        if sl_low_idx - h2_idx > 18 or (len(candles) - 1 - sl_low_idx) > 22:
             continue  # Skip slow/choppy legs or stale consolidation
         leg_sum = sum(candles[k].high - candles[k].low for k in range(h2_idx, sl_low_idx + 1)) or 1e-9
         if (h2 - swing_low) / leg_sum < 0.30:
@@ -151,9 +151,9 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
         fib_50 = swing_low + 0.5 * (h2 - swing_low)
         entry_081 = swing_low + 0.81 * (h2 - swing_low)
 
-        # Bearish FVG (>= 1.5 pips) must be present above 0.5 (including c2 = h2_idx or sl_low_idx)
+        # Bearish FVG (>= 1.5 pips) must be present above 0.5 (including c2 = sl_low_idx)
         fvgs: list[tuple[float, float]] = []
-        for k in range(max(0, h2_idx - 1), min(sl_low_idx, len(candles) - 2)):
+        for k in range(h2_idx, min(sl_low_idx, len(candles) - 2)):
             c1, c3 = candles[k], candles[k + 2]
             if c3.high < c1.low and c1.low > fib_50 and (c1.low - c3.high) / p_unit >= 1.5:
                 fvgs.append((c3.high, c1.low))
@@ -196,7 +196,7 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
 
     for idx_pos in range(len(p_lows) - 1, 0, -1):
         l2_idx = p_lows[idx_pos]
-        if len(candles) - 1 - l2_idx > 75:
+        if len(candles) - 1 - l2_idx > 65:
             break
         l2 = candles[l2_idx].low
 
@@ -230,7 +230,7 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
         if (swing_high - l2) / p_unit < 20.0:
             continue  # Skip tiny choppy ranges (< 20 pips)
-        if sh_idx - l2_idx > 18 or (len(candles) - 1 - sh_idx) > 48:
+        if sh_idx - l2_idx > 18 or (len(candles) - 1 - sh_idx) > 22:
             continue  # Skip slow/choppy legs or stale consolidation
         leg_sum = sum(candles[k].high - candles[k].low for k in range(l2_idx, sh_idx + 1)) or 1e-9
         if (swing_high - l2) / leg_sum < 0.30:
@@ -239,9 +239,9 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
         fib_50 = swing_high - 0.5 * (swing_high - l2)
         entry_081 = swing_high - 0.81 * (swing_high - l2)
 
-        # Bullish FVG (>= 1.5 pips) must be present below 0.5 (including c2 = l2_idx or sh_idx)
+        # Bullish FVG (>= 1.5 pips) must be present below 0.5 (including c2 = sh_idx)
         fvgs: list[tuple[float, float]] = []
-        for k in range(max(0, l2_idx - 1), min(sh_idx, len(candles) - 2)):
+        for k in range(l2_idx, min(sh_idx, len(candles) - 2)):
             c1, c3 = candles[k], candles[k + 2]
             if c3.low > c1.high and c1.high < fib_50 and (c3.low - c1.high) / p_unit >= 1.5:
                 fvgs.append((c1.high, c3.low))
