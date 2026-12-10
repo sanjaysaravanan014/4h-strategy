@@ -25,6 +25,20 @@
       --fib-line: #8c919e;
       --arrow-line: #14171f;
     }
+    [data-theme="emerald"] {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --border: #e1e8e5;
+      --text: #14171f;
+      --muted: #687370;
+      --accent: #045d4a;
+      --hover: #eef4f2;
+      --active: #e6f2ef;
+      --wl-bg: #ffffff;
+      --wl-row-bg: #ffffff;
+      --fib-line: #8c919e;
+      --arrow-line: #14171f;
+    }
     [data-theme="dark"] {
       --bg: #0f1218;
       --surface: #161a23;
@@ -456,7 +470,14 @@
 
   <div class="settings-pop" id="settingsPop" hidden>
     <strong>Customize</strong>
-    <div class="set-row"><span>Theme</span><button class="pill-btn" id="themeBtn">Dark Mode</button></div>
+    <div class="set-row">
+      <span>Theme</span>
+      <select id="themeSelect" class="pill-btn" style="padding:4px 8px">
+        <option value="emerald">Emerald (Reference)</option>
+        <option value="light">Warm (Present)</option>
+        <option value="dark">Dark Mode</option>
+      </select>
+    </div>
     <div class="set-row"><span>Bullish Candle</span><input type="color" id="bullColor" value="#c7b278" /></div>
     <div class="set-row"><span>Bearish Candle</span><input type="color" id="bearColor" value="#1e222d" /></div>
     <div class="set-row"><span>Fib Lines (0 / 1)</span><input type="color" id="fibColor" value="#8c919e" /></div>
@@ -556,13 +577,13 @@
       tf: "30m",
       entryLevel: savedPrefs.entryLevel || 0.81,
       tab: "scanned",
-      theme: savedPrefs.theme || "light",
-      bullColor: savedPrefs.bullColor || "#c7b278",
+      theme: savedPrefs.theme || "emerald",
+      bullColor: savedPrefs.bullColor || "#2962ff",
       bearColor: savedPrefs.bearColor || "#1e222d",
       fibColor: savedPrefs.fibColor || "#8c919e",
       fibEntryColor: savedPrefs.fibEntryColor || "#c7b278",
-      posTpColor: savedPrefs.posTpColor || "#c7b278",
-      posSlColor: savedPrefs.posSlColor || "#2962ff",
+      posTpColor: savedPrefs.posTpColor || "#9aa3b2",
+      posSlColor: savedPrefs.posSlColor || "#9aa3b2",
       autoOverlay: savedPrefs.autoOverlay !== false,
       showGrid: !!savedPrefs.showGrid,
       magnet: !!savedPrefs.magnet,
@@ -648,7 +669,7 @@
         wickUpColor: dark ? state.bullColor : "#14171f",
         wickDownColor: state.bearColor,
       });
-      document.getElementById("themeBtn").textContent = dark ? "Light Mode" : "Dark Mode";
+      document.getElementById("themeSelect").value = state.theme;
       document.getElementById("bullColor").value = state.bullColor;
       document.getElementById("bearColor").value = state.bearColor;
       document.getElementById("fibColor").value = state.fibColor;
@@ -1006,6 +1027,57 @@
       const plotMaxX = w - (chart.priceScale("right").width() || 60) - 6;
 
       const s = state.activeSetup;
+      if (state.autoOverlay && state.bars.length >= 12) {
+        const bars = state.bars;
+        const tol = pipUnit(state.pair) * 3.0;
+        const pivH = [], pivL = [];
+        for (let i = 2; i < bars.length - 2; i++) {
+          if (bars[i].high >= bars[i - 1].high && bars[i].high >= bars[i - 2].high && bars[i].high >= bars[i + 1].high && bars[i].high >= bars[i + 2].high) pivH.push(i);
+          if (bars[i].low <= bars[i - 1].low && bars[i].low <= bars[i - 2].low && bars[i].low <= bars[i + 1].low && bars[i].low <= bars[i + 2].low) pivL.push(i);
+        }
+        ctx.font = "600 9.5px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        for (let a = 0; a < pivH.length; a++) {
+          for (let b = a + 1; b < pivH.length; b++) {
+            const i1 = pivH[a], i2 = pivH[b];
+            if (i2 - i1 < 3 || i2 - i1 > 35) continue;
+            if (Math.abs(bars[i1].high - bars[i2].high) > tol) continue;
+            const lvl = Math.max(bars[i1].high, bars[i2].high);
+            let broken = false;
+            for (let k = i1 + 1; k < i2; k++) { if (bars[k].high > lvl + tol * 0.5) { broken = true; break; } }
+            if (broken) continue;
+            const x1 = ts.timeToCoordinate(bars[i1].time), x2 = ts.timeToCoordinate(bars[i2].time);
+            const y = candleSeries.priceToCoordinate(lvl);
+            if (x1 !== null && x2 !== null && y !== null && x2 > x1 + 6) {
+              drawArrow(x1, y, x2, y, arrowColor);
+              ctx.fillStyle = arrowColor;
+              ctx.textBaseline = "bottom";
+              ctx.fillText("EQH", (x1 + x2) / 2, y - 3);
+            }
+            break;
+          }
+        }
+        for (let a = 0; a < pivL.length; a++) {
+          for (let b = a + 1; b < pivL.length; b++) {
+            const i1 = pivL[a], i2 = pivL[b];
+            if (i2 - i1 < 3 || i2 - i1 > 35) continue;
+            if (Math.abs(bars[i1].low - bars[i2].low) > tol) continue;
+            const lvl = Math.min(bars[i1].low, bars[i2].low);
+            let broken = false;
+            for (let k = i1 + 1; k < i2; k++) { if (bars[k].low < lvl - tol * 0.5) { broken = true; break; } }
+            if (broken) continue;
+            const x1 = ts.timeToCoordinate(bars[i1].time), x2 = ts.timeToCoordinate(bars[i2].time);
+            const y = candleSeries.priceToCoordinate(lvl);
+            if (x1 !== null && x2 !== null && y !== null && x2 > x1 + 6) {
+              drawArrow(x1, y, x2, y, arrowColor);
+              ctx.fillStyle = arrowColor;
+              ctx.textBaseline = "top";
+              ctx.fillText("EQL", (x1 + x2) / 2, y + 3);
+            }
+            break;
+          }
+        }
+      }
       if (state.autoOverlay && s && state.bars.length) {
         const lastBarTime = state.bars[state.bars.length - 1].time;
         const lqT1 = Math.floor(s.lq_grab_ts / 1000);
@@ -1238,6 +1310,8 @@
       }
       if (q) rows = rows.filter((r) => r.pair.includes(q));
 
+      const byAlpha = (a, b) => a.pair.localeCompare(b.pair) || String(a.targetTf || a.setup?.timeframe || "").localeCompare(String(b.targetTf || b.setup?.timeframe || ""));
+
       let placedRows = Object.values(state.placedLimits).map((item) => {
         const s = limitSetup(item);
         const pair = item.pair || s?.pair || "";
@@ -1245,11 +1319,17 @@
         return { pair, setup: s, targetTf: tf };
       }).filter((r) => r.pair && r.targetTf);
       if (q) placedRows = placedRows.filter((r) => r.pair.includes(q));
+      placedRows.sort(byAlpha);
 
       const rowFlagKey = (r) => `${r.pair}|${r.targetTf || (r.setup ? r.setup.timeframe : state.tf)}`;
-      const flaggedRows = rows.filter((r) => state.flagged.includes(rowFlagKey(r)));
-      const otherRows = rows.filter((r) => !state.flagged.includes(rowFlagKey(r)));
-      state.visibleRows = state.tab === "starred" ? rows : [...placedRows, ...flaggedRows, ...otherRows];
+      const placedKeys = new Set(placedRows.map((r) => `${r.pair}|${r.targetTf}`));
+      const dedupedRows = rows.filter((r) => !placedKeys.has(rowFlagKey(r)));
+
+      const flaggedRows = dedupedRows.filter((r) => state.flagged.includes(rowFlagKey(r))).sort(byAlpha);
+      const otherRows = dedupedRows.filter((r) => !state.flagged.includes(rowFlagKey(r))).sort(byAlpha);
+      state.visibleRows = state.tab === "starred"
+        ? [...placedRows, ...dedupedRows.slice().sort(byAlpha)]
+        : [...placedRows, ...flaggedRows, ...otherRows];
 
       const body = document.getElementById("watchlistBody");
       if (state.tab === "scanned") {
@@ -1273,7 +1353,15 @@
         html += `<div class="wl-sec-head">All Pairs · ${otherRows.length}</div>` + otherRows.map(renderRowHtml).join("");
         body.innerHTML = html;
       } else {
-        body.innerHTML = rows.length ? rows.map(renderRowHtml).join("") : `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged or starred pairs yet.</div>`;
+        let html = "";
+        if (placedRows.length) {
+          html += `<div class="wl-sec-head">Placed Limits · ${placedRows.length}</div>` + placedRows.map(renderRowHtml).join("");
+        }
+        const sortedStarred = dedupedRows.slice().sort(byAlpha);
+        html += sortedStarred.length
+          ? `<div class="wl-sec-head">Flagged &amp; Starred · ${sortedStarred.length}</div>` + sortedStarred.map(renderRowHtml).join("")
+          : (!placedRows.length ? `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged or starred pairs yet.</div>` : "");
+        body.innerHTML = html;
       }
 
       body.querySelectorAll(".wl-row").forEach((r) => r.addEventListener("click", () => loadChart(r.dataset.pair, r.dataset.tf, true)));
@@ -1426,7 +1514,15 @@
     document.getElementById("clearStarsBtn").addEventListener("click", async () => { state.starred = []; renderWatchlist(); await saveStarredToServer(); });
     document.getElementById("toggleSidebarBtn").addEventListener("click", () => document.getElementById("workspace").classList.toggle("sidebar-collapsed"));
     document.getElementById("settingsBtn").addEventListener("click", () => { const p = document.getElementById("settingsPop"); p.hidden = !p.hidden; });
-    document.getElementById("themeBtn").addEventListener("click", () => { state.theme = state.theme === "light" ? "dark" : "light"; savePrefs(); applyVisualPrefs(); });
+    document.getElementById("themeSelect").addEventListener("change", (e) => {
+      state.theme = e.target.value;
+      if (state.theme === "emerald") {
+        state.bullColor = "#2962ff"; state.bearColor = "#1e222d"; state.posTpColor = "#9aa3b2"; state.posSlColor = "#9aa3b2";
+      } else if (state.theme === "light") {
+        state.bullColor = "#c7b278"; state.bearColor = "#1e222d"; state.posTpColor = "#c7b278"; state.posSlColor = "#2962ff";
+      }
+      savePrefs(); applyVisualPrefs();
+    });
     document.getElementById("bullColor").addEventListener("input", (e) => { state.bullColor = e.target.value; savePrefs(); applyVisualPrefs(); });
     document.getElementById("bearColor").addEventListener("input", (e) => { state.bearColor = e.target.value; savePrefs(); applyVisualPrefs(); });
     document.getElementById("fibColor").addEventListener("input", (e) => { state.fibColor = e.target.value; savePrefs(); applyVisualPrefs(); });
