@@ -29,6 +29,7 @@ import setup_metadata as sm
 ROOT = Path(__file__).resolve().parent
 SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
+PLACED_LIMITS_FILE = ROOT / "data" / "placed_limits.json"
 HTML_FILE = ROOT / "terminal.html"
 DASHBOARD_FILE = ROOT / "dashboard.html"
 STORE = db_store.SupabaseStore()
@@ -36,6 +37,7 @@ STORE = db_store.SupabaseStore()
 _CANDLE_CACHE: dict[tuple[str, str], tuple[float, list[fs.Candle]]] = {}
 _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
+_LIMITS_LOCK = threading.Lock()
 CACHE_TTL_SEC = 10.0
 
 
@@ -197,6 +199,21 @@ def load_shortlist(scan_data: dict) -> list[str]:
     return seen
 
 
+def _load_placed_limits() -> dict[str, dict]:
+    if not PLACED_LIMITS_FILE.exists():
+        return {}
+    raw = PLACED_LIMITS_FILE.read_text(encoding="utf-8").strip()
+    if not raw:
+        return {}
+    data = json.loads(raw)
+    return data if isinstance(data, dict) else {}
+
+
+def _save_placed_limits(limits_map: dict[str, dict]) -> None:
+    PLACED_LIMITS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PLACED_LIMITS_FILE.write_text(json.dumps(limits_map, indent=2), encoding="utf-8")
+
+
 class TerminalHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         return  # Keep console clean
@@ -337,6 +354,12 @@ class TerminalHandler(BaseHTTPRequestHandler):
             self._send_json(STORE.health_status())
             return
 
+        if parsed.path == "/api/limits":
+            with _LIMITS_LOCK:
+                limits = list(_load_placed_limits().values())
+            self._send_json({"limits": limits})
+            return
+
         if parsed.path == "/api/hitl/export":
             snap = {
                 "setups": STORE.list_setups(limit=2000),
@@ -454,6 +477,59 @@ class TerminalHandler(BaseHTTPRequestHandler):
             if parsed.path == "/api/hitl/backup":
                 res = STORE.export_backup()
                 self._send_json({"ok": True, "backup": res})
+                return
+
+            if parsed.path == "/api/limits/place":
+                data = self._read_json()
+                setup = data.get("setup")
+                if not isinstance(setup, dict) or not setup.get("pair") or not setup.get("timeframe"):
+                    raise ValueError("setup must be a dict containing pair and timeframe")
+                entry_level = round(float(data.get("entry_level", 0.81)), 2)
+                if entry_level not in (0.75, 0.81):
+                    raise ValueError("entry_level must be 0.75 or 0.81")
+                placed_at = data.get("placed_at") or datetime.now(timezone.utc).isoformat()
+
+                setup = dict(setup)
+                if not setup.get("setup_id") or "entry_075" not in setup or "session" not in setup:
+                    with _CACHE_LOCK:
+                        h4_hit = _CANDLE_CACHE.get((setup["pair"], "4h"))
+                    h4_bars = h4_hit[1] if h4_hit else None
+                    setup = sm.enrich_setup(setup, h4_bars)
+
+                STORE.upsert_setup(setup)
+                STORE.record_decision(setup["setup_id"], "ACCEPTED")
+
+                key = f"{setup['pair']}|{setup['timeframe']}"
+                record = {
+                    "key": key,
+                    "pair": setup["pair"],
+                    "timeframe": setup["timeframe"],
+                    "entry_level": entry_level,
+                    "placed_at": placed_at,
+                    "setup_id": setup["setup_id"],
+                    "setup": setup,
+                }
+                with _LIMITS_LOCK:
+                    limits_map = _load_placed_limits()
+                    limits_map[key] = record
+                    _save_placed_limits(limits_map)
+                    limits = list(limits_map.values())
+                self._send_json({"ok": True, "limits": limits})
+                return
+
+            if parsed.path == "/api/limits/remove":
+                data = self._read_json()
+                key = data.get("key")
+                if not key and data.get("pair") and data.get("timeframe"):
+                    key = f"{data['pair']}|{data['timeframe']}"
+                if not key:
+                    raise ValueError("key (or pair and timeframe) is required")
+                with _LIMITS_LOCK:
+                    limits_map = _load_placed_limits()
+                    limits_map.pop(key, None)
+                    _save_placed_limits(limits_map)
+                    limits = list(limits_map.values())
+                self._send_json({"ok": True, "limits": limits})
                 return
         except Exception as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
