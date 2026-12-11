@@ -34,7 +34,68 @@ _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
 _LIMITS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
+_SENT_NEWS_ALERTS: set[str] = set()
 CACHE_TTL_SEC = 10.0
+
+
+def _load_env_var(name: str) -> str:
+    val = os.environ.get(name, "").strip()
+    if val:
+        return val
+    env_path = ROOT / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith(f"{name}="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
+def _send_telegram(text: str) -> bool:
+    token = _load_env_var("TELEGRAM_BOT_TOKEN")
+    if not token:
+        return False
+    chat_id = _load_env_var("TELEGRAM_CHAT_ID")
+    if not chat_id:
+        try:
+            with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=8) as r:
+                updates = json.loads(r.read().decode("utf-8")).get("result") or []
+            for u in reversed(updates):
+                cid = (u.get("message") or u.get("channel_post") or {}).get("chat", {}).get("id")
+                if cid:
+                    chat_id = str(cid)
+                    os.environ["TELEGRAM_CHAT_ID"] = chat_id
+                    break
+        except Exception:
+            return False
+    if not chat_id:
+        return False
+    try:
+        payload = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode("utf-8")
+        req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=payload, method="POST")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def _news_alert_loop() -> None:
+    """Check every 30s and send a Telegram alert 5 minutes before any High-Impact news."""
+    while True:
+        try:
+            events = _get_high_impact_news()
+            now_ms = int(time.time() * 1000)
+            for ev in events:
+                diff_ms = ev["ts_ms"] - now_ms
+                if 0 < diff_ms <= 5 * 60 * 1000:
+                    key = f"{ev['country']}|{ev['ts_ms']}"
+                    if key not in _SENT_NEWS_ALERTS:
+                        mins = max(1, int((diff_ms + 59999) // 60000))
+                        t_local = datetime.fromtimestamp(ev["ts_ms"] / 1000).strftime("%I:%M %p").lstrip("0")
+                        if _send_telegram(f"🔔 High Impact News ({ev['country']}) in ~{mins} min ({t_local})"):
+                            _SENT_NEWS_ALERTS.add(key)
+        except Exception:
+            pass
+        time.sleep(30)
 
 
 def _get_high_impact_news() -> list[dict]:
@@ -419,6 +480,7 @@ def main() -> None:
     port = int(os.environ.get("PORT", "8765"))
     host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
     threading.Thread(target=prewarm_cache, daemon=True).start()
+    threading.Thread(target=_news_alert_loop, daemon=True).start()
     server = ThreadingHTTPServer((host, port), TerminalHandler)
     print(f"Forex Terminal running at http://{host}:{port}")
     try:
