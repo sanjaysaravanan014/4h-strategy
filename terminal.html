@@ -227,6 +227,35 @@
       font-size: 11px;
       font-weight: 700;
     }
+    .agg-popup {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+      white-space: nowrap;
+    }
+    .agg-close {
+      background: none;
+      border: none;
+      color: #92400e;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
     .fav-bar {
       display: inline-flex;
       align-items: center;
@@ -546,6 +575,10 @@
         <span>High Impact News</span>
         <span class="news-time-solid" id="newsTopTime"></span>
       </div>
+      <div class="agg-popup" id="aggressiveAlert" hidden>
+        <span>⚠️ Aggressive Move: Single candle pushed from 0.5 to 0.75</span>
+        <button class="agg-close" id="aggCloseBtn" title="Dismiss">×</button>
+      </div>
       <div class="draw-hint" id="drawHint" hidden></div>
       <div class="text-pop" id="textPop" hidden>
         <input type="text" id="textInput" placeholder="Label text..." />
@@ -652,6 +685,7 @@
       setups: [],
       placedLimits: {},
       newsEvents: [],
+      dismissedAgg: new Set(),
       starred: [],
       flagged: JSON.parse(localStorage.getItem("fx_flagged_tf_v1") || "[]"),
       bars: [],
@@ -1215,6 +1249,7 @@
       }
       updateScorecard();
       updateNewsIndicators();
+      checkAggressiveMove();
       requestAnimationFrame(drawOverlay);
 
       if (state.visibleRows.length > 1) {
@@ -1634,6 +1669,32 @@
       }
     }
     setInterval(() => { if (!document.hidden && state.newsEvents.length) updateNewsIndicators(); }, 1000);
+
+    function checkAggressiveMove() {
+      const box = document.getElementById("aggressiveAlert");
+      if (!box) return;
+      const s = state.activeSetup;
+      if (!s || !state.bars.length) { box.hidden = true; return; }
+      const fib50 = s.tp_000 + 0.5 * (s.sl_100 - s.tp_000);
+      const fib75 = s.tp_000 + 0.75 * (s.sl_100 - s.tp_000);
+      const afterTs = Math.floor((s.bos_ts || s.swing_extreme_ts || 0) / 1000);
+      const isShort = s.sl_100 > s.tp_000;
+      const hit = state.bars.find((b) => {
+        if (b.time <= afterTs) return false;
+        if (isShort) return b.close > b.open && b.low <= fib50 && b.high >= fib75;
+        return b.close < b.open && b.high >= fib50 && b.low <= fib75;
+      });
+      if (!hit) { box.hidden = true; return; }
+      const key = `${state.pair}|${state.tf}|${hit.time}`;
+      if (state.dismissedAgg.has(key)) { box.hidden = true; return; }
+      box.dataset.aggKey = key;
+      box.hidden = false;
+    }
+    document.getElementById("aggCloseBtn").addEventListener("click", () => {
+      const box = document.getElementById("aggressiveAlert");
+      if (box.dataset.aggKey) state.dismissedAgg.add(box.dataset.aggKey);
+      box.hidden = true;
+    });
 
     applyVisualPrefs();
     Promise.all([loadPlacedLimits(), loadHighImpactNews(), runScan(false)]);
