@@ -129,10 +129,11 @@ def _price_alert_loop() -> None:
                     return None
                 return None
 
-            # 1. Scanned pairs reaching 0.65 Fib level
-            for s in scan_setups:
+            # 1. Scanned + Placed Limit pairs reaching 0.65 Fib level
+            combined_065 = list(scan_setups) + [item.get("setup") or {} for item in limits_list]
+            for s in combined_065:
                 pair, tf = s.get("pair"), s.get("timeframe")
-                if not pair or not tf or f"{pair}|{tf}" in placed_keys:
+                if not pair or not tf:
                     continue
                 tp, sl = s.get("tp_000"), s.get("sl_100")
                 if tp is None or sl is None:
