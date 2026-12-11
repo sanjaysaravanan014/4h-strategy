@@ -174,7 +174,58 @@
       padding: 0 10px 8px;
       display: flex;
       align-items: center;
+      gap: 10px;
       flex-shrink: 0;
+    }
+    .news-pill-bottom {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface);
+      border: 1px solid #d5dbd8;
+      border-radius: 999px;
+      padding: 4px 8px 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+      white-space: nowrap;
+    }
+    .news-dot { width: 8px; height: 8px; border-radius: 50%; background: #b91c1c; flex-shrink: 0; }
+    .news-time-soft {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .news-pill-alert {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      z-index: 14;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      border-radius: 999px;
+      padding: 4px 8px 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #b91c1c;
+      box-shadow: 0 2px 8px rgba(185, 28, 28, 0.12);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .news-time-solid {
+      background: #b91c1c;
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
     }
     .fav-bar {
       display: inline-flex;
@@ -490,6 +541,11 @@
 
   <main class="workspace" id="workspace">
     <section class="chart-card" id="chartWrap">
+      <div class="news-pill-alert" id="newsTopAlert" hidden>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>High Impact News</span>
+        <span class="news-time-solid" id="newsTopTime"></span>
+      </div>
       <div class="draw-hint" id="drawHint" hidden></div>
       <div class="text-pop" id="textPop" hidden>
         <input type="text" id="textInput" placeholder="Label text..." />
@@ -552,6 +608,11 @@
       <button class="fav-btn" id="undoDrawBtn" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
       <button class="fav-btn" id="clearDrawBtn" title="Clear Drawings"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
     </div>
+    <div class="news-pill-bottom" id="newsBottomPill" hidden>
+      <span class="news-dot"></span>
+      <span>High Impact News</span>
+      <span class="news-time-soft" id="newsBottomTime"></span>
+    </div>
   </footer>
 
   <!-- Manual Rejection Modal (ZERO dropdowns or checkboxes) -->
@@ -590,6 +651,7 @@
       pairs: [],
       setups: [],
       placedLimits: {},
+      newsEvents: [],
       starred: [],
       flagged: JSON.parse(localStorage.getItem("fx_flagged_tf_v1") || "[]"),
       bars: [],
@@ -1152,6 +1214,7 @@
         chart.timeScale().fitContent();
       }
       updateScorecard();
+      updateNewsIndicators();
       requestAnimationFrame(drawOverlay);
 
       if (state.visibleRows.length > 1) {
@@ -1526,8 +1589,47 @@
     new ResizeObserver(() => { chart.applyOptions({ width: chartEl.clientWidth, height: chartEl.clientHeight }); requestAnimationFrame(drawOverlay); }).observe(chartEl);
     setInterval(() => { if (!document.hidden) loadChart(state.pair, state.tf, false, true); }, 15000);
 
+    async function loadHighImpactNews() {
+      try {
+        const res = await fetch("/api/news");
+        const data = await res.json();
+        state.newsEvents = Array.isArray(data.events) ? data.events : [];
+        updateNewsIndicators();
+      } catch {}
+    }
+
+    function updateNewsIndicators() {
+      const bottomEl = document.getElementById("newsBottomPill");
+      const topEl = document.getElementById("newsTopAlert");
+      if (!bottomEl || !topEl) return;
+      const [base, quote] = (state.pair || "").split("/");
+      const now = Date.now();
+      const matching = state.newsEvents
+        .filter((ev) => ev.country === base || ev.country === quote)
+        .map((ev) => ({ ...ev, diff: ev.ts_ms - now }))
+        .filter((ev) => ev.diff >= -15 * 60000 && ev.diff <= 12 * 3600000)
+        .sort((a, b) => a.diff - b.diff);
+
+      if (!matching.length) {
+        bottomEl.hidden = true;
+        topEl.hidden = true;
+        return;
+      }
+      const next = matching[0];
+      const timeStr = new Date(next.ts_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (next.diff <= 60 * 60000) {
+        bottomEl.hidden = true;
+        document.getElementById("newsTopTime").textContent = timeStr;
+        topEl.hidden = false;
+      } else {
+        topEl.hidden = true;
+        document.getElementById("newsBottomTime").textContent = timeStr;
+        bottomEl.hidden = false;
+      }
+    }
+
     applyVisualPrefs();
-    Promise.all([loadPlacedLimits(), runScan(false)]);
+    Promise.all([loadPlacedLimits(), loadHighImpactNews(), runScan(false)]);
   </script>
 </body>
 </html>

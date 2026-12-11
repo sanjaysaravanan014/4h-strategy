@@ -30,6 +30,8 @@ ROOT = Path(__file__).resolve().parent
 SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
 PLACED_LIMITS_FILE = ROOT / "data" / "placed_limits.json"
+NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
+NEWS_TTL_SEC = 3 * 24 * 3600
 HTML_FILE = ROOT / "terminal.html"
 DASHBOARD_FILE = ROOT / "dashboard.html"
 STORE = db_store.SupabaseStore()
@@ -38,7 +40,54 @@ _CANDLE_CACHE: dict[tuple[str, str], tuple[float, list[fs.Candle]]] = {}
 _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
 _LIMITS_LOCK = threading.Lock()
+_NEWS_LOCK = threading.Lock()
 CACHE_TTL_SEC = 10.0
+
+
+def _get_high_impact_news() -> list[dict]:
+    """Fetch Forex Factory High-Impact (red) news once every 3 days and cache to disk."""
+    with _NEWS_LOCK:
+        cached_events: list[dict] = []
+        if NEWS_CACHE_FILE.exists():
+            try:
+                cached = json.loads(NEWS_CACHE_FILE.read_text(encoding="utf-8"))
+                cached_events = cached.get("events") or []
+                if time.time() - float(cached.get("fetched_at", 0)) < NEWS_TTL_SEC:
+                    return cached_events
+            except Exception:
+                pass
+        try:
+            req = urllib.request.Request(
+                "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            events: list[dict] = []
+            for item in raw:
+                if item.get("impact") != "High":
+                    continue
+                country = str(item.get("country") or "").upper()
+                date_str = str(item.get("date") or "")
+                if not country or not date_str:
+                    continue
+                try:
+                    dt = datetime.fromisoformat(date_str)
+                    events.append({
+                        "country": country,
+                        "ts_ms": int(dt.timestamp() * 1000),
+                        "date": date_str,
+                    })
+                except Exception:
+                    continue
+            NEWS_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            NEWS_CACHE_FILE.write_text(
+                json.dumps({"fetched_at": time.time(), "events": events}, indent=2),
+                encoding="utf-8",
+            )
+            return events
+        except Exception:
+            return cached_events
 
 
 def _refresh_candles(pair: str, tf: str) -> list[fs.Candle]:
@@ -358,6 +407,10 @@ class TerminalHandler(BaseHTTPRequestHandler):
             with _LIMITS_LOCK:
                 limits = list(_load_placed_limits().values())
             self._send_json({"limits": limits})
+            return
+
+        if parsed.path == "/api/news":
+            self._send_json({"events": _get_high_impact_news()})
             return
 
         if parsed.path == "/api/hitl/export":
