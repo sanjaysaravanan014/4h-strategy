@@ -35,6 +35,7 @@ _CACHE_LOCK = threading.Lock()
 _LIMITS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _SENT_NEWS_ALERTS: set[str] = set()
+_SENT_PRICE_ALERTS: set[str] = set()
 CACHE_TTL_SEC = 10.0
 
 
@@ -96,6 +97,82 @@ def _news_alert_loop() -> None:
         except Exception:
             pass
         time.sleep(30)
+
+
+def _price_alert_loop() -> None:
+    """Check every 60s: 0.65 Fib alert on scanned pairs, and 0.75 Fib reminder on placed limits."""
+    while True:
+        try:
+            with _LIMITS_LOCK:
+                limits_list = list(_load_placed_limits().values())
+            placed_keys = {item.get("key") for item in limits_list if item.get("key")}
+
+            scan_setups: list[dict] = []
+            if SCAN_FILE.exists():
+                try:
+                    scan_setups = json.loads(SCAN_FILE.read_text(encoding="utf-8")).get("setups") or []
+                except Exception:
+                    scan_setups = []
+
+            latest_price_by_pair: dict[tuple[str, str], float] = {}
+
+            def _get_price(pair: str, tf: str) -> float | None:
+                k = (pair, tf)
+                if k in latest_price_by_pair:
+                    return latest_price_by_pair[k]
+                try:
+                    bars = fetch_chart_candles(pair, tf, max_bars=10, use_cache=True)
+                    if bars:
+                        latest_price_by_pair[k] = bars[-1].close
+                        return bars[-1].close
+                except Exception:
+                    return None
+                return None
+
+            # 1. Scanned pairs reaching 0.65 Fib level
+            for s in scan_setups:
+                pair, tf = s.get("pair"), s.get("timeframe")
+                if not pair or not tf or f"{pair}|{tf}" in placed_keys:
+                    continue
+                tp, sl = s.get("tp_000"), s.get("sl_100")
+                if tp is None or sl is None:
+                    continue
+                price = _get_price(pair, tf)
+                if price is None:
+                    continue
+                fib_65 = tp + 0.65 * (sl - tp)
+                is_short = sl > tp
+                reached_65 = (fib_65 <= price < sl) if is_short else (sl < price <= fib_65)
+                if reached_65:
+                    akey = f"065|{pair}|{tf}|{s.get('swing_extreme_ts')}"
+                    if akey not in _SENT_PRICE_ALERTS:
+                        if _send_telegram(f"📍 {pair} ({tf}) near entry (reached 0.65 Fib)"):
+                            _SENT_PRICE_ALERTS.add(akey)
+
+            # 2. Placed limits near 0.75 Fib level
+            for item in limits_list:
+                s = item.get("setup") or {}
+                pair, tf = item.get("pair") or s.get("pair"), item.get("timeframe") or s.get("timeframe")
+                if not pair or not tf:
+                    continue
+                tp, sl = s.get("tp_000"), s.get("sl_100")
+                if tp is None or sl is None:
+                    continue
+                price = _get_price(pair, tf)
+                if price is None:
+                    continue
+                fib_75 = tp + 0.75 * (sl - tp)
+                tol = fs.pip_size(pair) * 5.0
+                is_short = sl > tp
+                near_75 = (fib_75 - tol <= price < sl) if is_short else (sl < price <= fib_75 + tol)
+                if near_75:
+                    akey = f"075|{pair}|{tf}|{item.get('placed_at')}"
+                    if akey not in _SENT_PRICE_ALERTS:
+                        if _send_telegram(f"⏳ {pair} ({tf}) is near 0.75 level — did you place the limits?"):
+                            _SENT_PRICE_ALERTS.add(akey)
+        except Exception:
+            pass
+        time.sleep(60)
 
 
 def _get_high_impact_news() -> list[dict]:
@@ -481,6 +558,7 @@ def main() -> None:
     host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
     threading.Thread(target=prewarm_cache, daemon=True).start()
     threading.Thread(target=_news_alert_loop, daemon=True).start()
+    threading.Thread(target=_price_alert_loop, daemon=True).start()
     server = ThreadingHTTPServer((host, port), TerminalHandler)
     print(f"Forex Terminal running at http://{host}:{port}")
     try:
