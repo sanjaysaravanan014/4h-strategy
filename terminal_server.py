@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,6 +35,7 @@ _CACHE_LOCK = threading.Lock()
 _LIMITS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _SENT_NEWS_ALERTS: set[str] = set()
+_SENT_DAILY_NEWS_DIGEST: set[str] = set()
 _SENT_PRICE_ALERTS: set[str] = set()
 CACHE_TTL_SEC = 10.0
 
@@ -80,10 +81,28 @@ def _send_telegram(text: str) -> bool:
 
 
 def _news_alert_loop() -> None:
-    """Check every 30s and send a Telegram alert 5 minutes before any High-Impact news."""
+    """Check every 30s: 7:00 AM IST daily High-Impact digest + 5-min pre-news Telegram alerts."""
+    ist = timezone(timedelta(hours=5, minutes=30))
     while True:
         try:
             events = _get_high_impact_news()
+            now_ist = datetime.now(ist)
+            today_key = now_ist.strftime("%Y-%m-%d")
+            if now_ist.hour == 7 and now_ist.minute < 10 and today_key not in _SENT_DAILY_NEWS_DIGEST:
+                todays = []
+                for ev in events:
+                    ev_ist = datetime.fromtimestamp(ev["ts_ms"] / 1000, tz=ist)
+                    if ev_ist.date() == now_ist.date():
+                        t_str = ev_ist.strftime("%I:%M %p").lstrip("0")
+                        todays.append((ev["ts_ms"], f"• {ev['country']} — {t_str} IST"))
+                todays.sort(key=lambda x: x[0])
+                msg = (
+                    f"📅 High Impact News Today ({now_ist.strftime('%d %b')}):\n"
+                    + ("\n".join(line for _, line in todays) if todays else "No High-Impact (Red) news today.")
+                )
+                if _send_telegram(msg):
+                    _SENT_DAILY_NEWS_DIGEST.add(today_key)
+
             now_ms = int(time.time() * 1000)
             for ev in events:
                 diff_ms = ev["ts_ms"] - now_ms
@@ -91,8 +110,8 @@ def _news_alert_loop() -> None:
                     key = f"{ev['country']}|{ev['ts_ms']}"
                     if key not in _SENT_NEWS_ALERTS:
                         mins = max(1, int((diff_ms + 59999) // 60000))
-                        t_local = datetime.fromtimestamp(ev["ts_ms"] / 1000).strftime("%I:%M %p").lstrip("0")
-                        if _send_telegram(f"🔔 High Impact News ({ev['country']}) in ~{mins} min ({t_local})"):
+                        t_local = datetime.fromtimestamp(ev["ts_ms"] / 1000, tz=ist).strftime("%I:%M %p").lstrip("0")
+                        if _send_telegram(f"🔔 High Impact News ({ev['country']}) in ~{mins} min ({t_local} IST)"):
                             _SENT_NEWS_ALERTS.add(key)
         except Exception:
             pass
