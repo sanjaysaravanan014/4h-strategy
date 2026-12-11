@@ -541,7 +541,6 @@
     </div>
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
-      <a class="pill-btn" href="/dashboard">Journal &amp; AI</a>
       <button class="pill-btn" id="fitBtn">Reset</button>
       <button class="pill-btn" id="settingsBtn" title="Customize">⚙</button>
       <button class="pill-btn" id="toggleSidebarBtn" title="Minimize Watchlist">◫</button>
@@ -610,13 +609,11 @@
         <div class="list-scroll" id="watchlistBody"></div>
       </section>
 
-      <!-- Bottom: Simple Accept / Reject Card -->
+      <!-- Bottom: Place / Remove Limit Card -->
       <section class="side-card decision-card" id="decisionCard">
         <div id="setupCardBody">
           <div class="decision-meta"><span>No active setup</span><span>—</span></div>
-          <div class="decision-row" style="margin-top:8px">
-            <button class="btn-acc" disabled>ACCEPT</button>
-            <button class="btn-rej" disabled>REJECT</button>
+          <div class="decision-row" style="margin-top:8px;grid-template-columns:1fr">
             <button class="btn-limit" disabled>Place Limit</button>
           </div>
         </div>
@@ -647,19 +644,6 @@
       <span class="news-time-soft" id="newsBottomTime"></span>
     </div>
   </footer>
-
-  <!-- Manual Rejection Modal (ZERO dropdowns or checkboxes) -->
-  <div class="modal-backdrop" id="rejectModal" hidden>
-    <div class="modal">
-      <h3 style="font-size:14px">Why are you rejecting this setup?</h3>
-      <textarea id="rejectReason" placeholder="Write your reason in your own words..."></textarea>
-      <input class="search-box" id="rejectNote" type="text" placeholder="Optional note..." />
-      <div style="display:flex;justify-content:flex-end;gap:8px">
-        <button class="pill-btn" id="rejectCancelBtn">Cancel</button>
-        <button class="btn-rej" id="rejectSubmitBtn" style="padding:6px 12px">Save Rejection</button>
-      </div>
-    </div>
-  </div>
 
   <script>
     const STORAGE_KEY = "fx_user_drawings_v2";
@@ -955,9 +939,7 @@
       if (!s) {
         body.innerHTML = `
           <div class="decision-meta"><span>${isPlaced ? `Placed limit on ${state.pair} ${state.tf}` : `No active setup on ${state.pair} ${state.tf}`}</span></div>
-          <div class="decision-row" style="margin-top:8px">
-            <button class="btn-acc" disabled>ACCEPT</button>
-            <button class="btn-rej" disabled>REJECT</button>
+          <div class="decision-row" style="margin-top:8px;grid-template-columns:1fr">
             ${isPlaced
               ? `<button class="btn-limit placed" id="cardLimitBtn">Remove Limit</button>`
               : `<button class="btn-limit" disabled>Place Limit</button>`}
@@ -979,37 +961,11 @@
           </span>
           <span>${entry.toFixed(state.precision)}</span>
         </div>
-        <div class="decision-row" style="margin-top:8px">
-          <button class="btn-acc" id="cardAcceptBtn">ACCEPT</button>
-          <button class="btn-rej" id="cardRejectBtn">REJECT</button>
+        <div class="decision-row" style="margin-top:8px;grid-template-columns:1fr">
           <button class="btn-limit ${isPlaced ? "placed" : ""}" id="cardLimitBtn">${isPlaced ? "Remove Limit" : "Place Limit"}</button>
         </div>
       `;
       document.getElementById("cardLimitBtn").onclick = () => isPlaced ? removeLimit(limitMapKey) : placeLimit(s);
-      document.getElementById("cardAcceptBtn").onclick = async () => {
-        const btn = document.getElementById("cardAcceptBtn");
-        btn.disabled = true;
-        btn.textContent = "Saving...";
-        try {
-          const res = await fetch("/api/hitl/decision", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ setup_id: s.setup_id || `${s.pair}|${s.timeframe}|${s.swing_extreme_ts}`, decision: "ACCEPTED" }),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          btn.textContent = "✓ ACCEPTED";
-        } catch (err) {
-          btn.disabled = false;
-          btn.textContent = "ACCEPT";
-          alert("Failed to save ACCEPT decision: " + err.message);
-        }
-      };
-      document.getElementById("cardRejectBtn").onclick = () => {
-        document.getElementById("rejectReason").value = "";
-        document.getElementById("rejectNote").value = "";
-        document.getElementById("rejectModal").hidden = false;
-        document.getElementById("rejectReason").focus();
-      };
     }
 
     function drawArrow(x1, y1, x2, y2, color) {
@@ -1584,21 +1540,6 @@
     document.getElementById("searchInput").addEventListener("input", (e) => { state.search = e.target.value; renderWatchlist(); });
     document.getElementById("scanBtn").addEventListener("click", () => runScan(true));
     document.getElementById("fitBtn").addEventListener("click", () => { chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().fitContent(); drawOverlay(); });
-    document.getElementById("rejectCancelBtn").addEventListener("click", () => { document.getElementById("rejectModal").hidden = true; });
-    document.getElementById("rejectSubmitBtn").addEventListener("click", async () => {
-      const reason = document.getElementById("rejectReason").value.trim();
-      if (!reason) { alert("Please write your rejection reason."); return; }
-      const s = state.activeSetup;
-      if (s) {
-        await fetch("/api/hitl/decision", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ setup_id: s.setup_id || `${s.pair}|${s.timeframe}|${s.swing_extreme_ts}`, decision: "REJECTED", rejection_reason: reason, additional_note: document.getElementById("rejectNote").value.trim() }),
-        });
-      }
-      document.getElementById("rejectModal").hidden = true;
-      document.getElementById("cardRejectBtn").textContent = "✓ REJECTED";
-    });
 
     document.addEventListener("keydown", (e) => {
       const tag = document.activeElement?.tagName;
