@@ -1594,8 +1594,8 @@
         const res = await fetch("/api/news");
         const data = await res.json();
         state.newsEvents = Array.isArray(data.events) ? data.events : [];
-        updateNewsIndicators();
       } catch {}
+      updateNewsIndicators();
     }
 
     function updateNewsIndicators() {
@@ -1619,7 +1619,13 @@
       const timeStr = new Date(next.ts_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       if (next.diff <= 60 * 60000) {
         bottomEl.hidden = true;
-        document.getElementById("newsTopTime").textContent = timeStr;
+        if (next.diff > 0 && next.diff <= 5 * 60000) {
+          const secs = Math.ceil(next.diff / 1000);
+          const m = Math.floor(secs / 60), s = secs % 60;
+          document.getElementById("newsTopTime").textContent = `${m}:${String(s).padStart(2, "0")}`;
+        } else {
+          document.getElementById("newsTopTime").textContent = next.diff <= 0 ? "NOW" : timeStr;
+        }
         topEl.hidden = false;
       } else {
         topEl.hidden = true;
@@ -1627,6 +1633,7 @@
         bottomEl.hidden = false;
       }
     }
+    setInterval(() => { if (!document.hidden && state.newsEvents.length) updateNewsIndicators(); }, 1000);
 
     applyVisualPrefs();
     Promise.all([loadPlacedLimits(), loadHighImpactNews(), runScan(false)]);
