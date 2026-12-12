@@ -542,7 +542,9 @@
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
       <button class="pill-btn" id="fitBtn">Reset</button>
-      <button class="pill-btn" id="screenshotBtn" title="Screenshot (Ctrl+Shift+S)">📷</button>
+      <button class="pill-btn" id="screenshotBtn" title="Copy Screenshot (Ctrl+Shift+S)" aria-label="Copy Screenshot">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
       <button class="pill-btn" id="settingsBtn" title="Customize">⚙</button>
       <button class="pill-btn" id="toggleSidebarBtn" title="Minimize Watchlist">◫</button>
     </div>
@@ -1548,11 +1550,18 @@
       const octx = out.getContext("2d");
       octx.drawImage(baseCanvas, 0, 0);
       octx.drawImage(overlayCanvas, 0, 0, baseCanvas.width, baseCanvas.height);
-      const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
-      a.download = `${state.pair.replace("/", "")}_${state.tf}_${stamp}.png`;
-      a.href = out.toDataURL("image/png");
-      a.click();
+      const btn = document.getElementById("screenshotBtn");
+      const origHtml = btn.innerHTML;
+      out.toBlob(async (blob) => {
+        if (!blob) return;
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          btn.textContent = "✓";
+          setTimeout(() => { btn.innerHTML = origHtml; }, 1200);
+        } catch (err) {
+          alert("Clipboard copy failed: " + err.message);
+        }
+      }, "image/png");
     }
     document.getElementById("screenshotBtn").addEventListener("click", takeScreenshot);
     document.getElementById("fitBtn").addEventListener("click", () => { chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().fitContent(); drawOverlay(); });
