@@ -1548,14 +1548,16 @@
       if (e.key === "Enter" && state.tool === "path" && state.draft?.pts?.length >= 2) {
         const list = getUserDrawings(); list.push({ type: "path", pts: state.draft.pts }); saveUserDrawings(list); setTool("cursor"); return;
       }
-      if (e.code === "Space" || e.key === " ") {
+      if (e.code === "Space" || e.key === " " || e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         if (document.activeElement && document.activeElement.tagName === "BUTTON") document.activeElement.blur();
         if (!state.visibleRows.length) return;
         const rowTf = (r) => r.targetTf || (r.setup ? r.setup.timeframe : state.tf);
         let curIdx = state.visibleRows.findIndex((r) => r.pair === state.pair && rowTf(r) === state.tf);
         if (curIdx < 0) curIdx = state.visibleRows.findIndex((r) => r.pair === state.pair);
-        const next = state.visibleRows[(curIdx + 1) % state.visibleRows.length];
+        const step = e.key === "ArrowUp" ? -1 : 1;
+        const nextIdx = (curIdx < 0 ? 0 : curIdx + step + state.visibleRows.length) % state.visibleRows.length;
+        const next = state.visibleRows[nextIdx];
         loadChart(next.pair, rowTf(next), true);
       }
     }, true);
