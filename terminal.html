@@ -542,6 +542,7 @@
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
       <button class="pill-btn" id="fitBtn">Reset</button>
+      <button class="pill-btn" id="screenshotBtn" title="Screenshot (Ctrl+Shift+S)">📷</button>
       <button class="pill-btn" id="settingsBtn" title="Customize">⚙</button>
       <button class="pill-btn" id="toggleSidebarBtn" title="Minimize Watchlist">◫</button>
     </div>
@@ -1539,9 +1540,29 @@
     document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; document.querySelectorAll(".tab-btn").forEach((x) => x.classList.toggle("active", x === b)); renderWatchlist(); }));
     document.getElementById("searchInput").addEventListener("input", (e) => { state.search = e.target.value; renderWatchlist(); });
     document.getElementById("scanBtn").addEventListener("click", () => runScan(true));
+    function takeScreenshot() {
+      const baseCanvas = chart.takeScreenshot();
+      const out = document.createElement("canvas");
+      out.width = baseCanvas.width;
+      out.height = baseCanvas.height;
+      const octx = out.getContext("2d");
+      octx.drawImage(baseCanvas, 0, 0);
+      octx.drawImage(overlayCanvas, 0, 0, baseCanvas.width, baseCanvas.height);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+      a.download = `${state.pair.replace("/", "")}_${state.tf}_${stamp}.png`;
+      a.href = out.toDataURL("image/png");
+      a.click();
+    }
+    document.getElementById("screenshotBtn").addEventListener("click", takeScreenshot);
     document.getElementById("fitBtn").addEventListener("click", () => { chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().fitContent(); drawOverlay(); });
 
     document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        takeScreenshot();
+        return;
+      }
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "Escape") { setTool("cursor"); document.getElementById("settingsPop").hidden = true; return; }
