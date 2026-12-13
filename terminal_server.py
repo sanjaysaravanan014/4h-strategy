@@ -242,8 +242,8 @@ def _get_high_impact_news() -> list[dict]:
 
 
 def _refresh_candles(pair: str, tf: str) -> list[fs.Candle]:
-    """Fetch fresh candles from Yahoo Finance and update RAM cache (1h also populates 4h)."""
-    if tf in ("1h", "4h"):
+    """Fetch fresh candles from Yahoo Finance and update RAM cache (1h also populates 2h & 4h)."""
+    if tf in ("1h", "2h", "4h"):
         ticker = pair.replace("/", "") + "=X"
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=1h&range=25d"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -259,29 +259,37 @@ def _refresh_candles(pair: str, tf: str) -> list[fs.Candle]:
         closes = quote.get("close") or []
 
         h1_candles: list[fs.Candle] = []
-        buckets: dict[int, fs.Candle] = {}
+        buckets_2h: dict[int, fs.Candle] = {}
+        buckets_4h: dict[int, fs.Candle] = {}
         for ts, o, h, l, c in zip(timestamps, opens, highs, lows, closes):
             if None in (o, h, l, c):
                 continue
             ts_ms = int(ts) * 1000
             fo, fh, fl, fc = float(o), float(h), float(l), float(c)
             h1_candles.append(fs.Candle(ts_ms, fo, fh, fl, fc))
-            b_ms = (ts_ms // 14_400_000) * 14_400_000
-            if b_ms not in buckets:
-                buckets[b_ms] = fs.Candle(b_ms, fo, fh, fl, fc)
-            else:
-                prev = buckets[b_ms]
-                prev.high = max(prev.high, fh)
-                prev.low = min(prev.low, fl)
-                prev.close = fc
+            for step_ms, bmap in ((7_200_000, buckets_2h), (14_400_000, buckets_4h)):
+                b_ms = (ts_ms // step_ms) * step_ms
+                if b_ms not in bmap:
+                    bmap[b_ms] = fs.Candle(b_ms, fo, fh, fl, fc)
+                else:
+                    prev = bmap[b_ms]
+                    prev.high = max(prev.high, fh)
+                    prev.low = min(prev.low, fl)
+                    prev.close = fc
 
         h1_tail = h1_candles[-220:]
-        h4_tail = [buckets[k] for k in sorted(buckets)][-220:]
+        h2_tail = [buckets_2h[k] for k in sorted(buckets_2h)][-220:]
+        h4_tail = [buckets_4h[k] for k in sorted(buckets_4h)][-220:]
         ts_now = time.monotonic()
         with _CACHE_LOCK:
             _CANDLE_CACHE[(pair, "1h")] = (ts_now, h1_tail)
+            _CANDLE_CACHE[(pair, "2h")] = (ts_now, h2_tail)
             _CANDLE_CACHE[(pair, "4h")] = (ts_now, h4_tail)
-        return h4_tail if tf == "4h" else h1_tail
+        if tf == "4h":
+            return h4_tail
+        if tf == "2h":
+            return h2_tail
+        return h1_tail
 
     candles = fs.fetch_candles(pair, tf, max_bars=220)
     with _CACHE_LOCK:
@@ -317,7 +325,7 @@ def fetch_chart_candles(pair: str, tf: str, max_bars: int = 220, use_cache: bool
     return _refresh_candles(pair, tf)[-max_bars:]
 
 
-TERMINAL_TIMEFRAMES = ("4h", "1h", "30m")
+TERMINAL_TIMEFRAMES = ("4h", "2h", "1h", "30m")
 
 
 def _scan_pair_all_tfs(pair: str) -> tuple[list[fs.Setup], list[str]]:
@@ -332,15 +340,16 @@ def _scan_pair_all_tfs(pair: str) -> tuple[list[fs.Setup], list[str]]:
                     found.append(res)
         except Exception as exc:
             errs.append(f"{pair} {tf}: {exc}")
-    # 4h was already populated in _CANDLE_CACHE by the 1h fetch above!
-    try:
-        h4_candles = fetch_chart_candles(pair, "4h", max_bars=220, use_cache=True)
-        for fn in (fs.scan_bearish, fs.scan_bullish):
-            res = fn(pair, "4h", h4_candles[-110:])
-            if res:
-                found.append(res)
-    except Exception as exc:
-        errs.append(f"{pair} 4h: {exc}")
+    # 2h & 4h were already populated in _CANDLE_CACHE by the 1h fetch above!
+    for tf in ("2h", "4h"):
+        try:
+            agg_candles = fetch_chart_candles(pair, tf, max_bars=220, use_cache=True)
+            for fn in (fs.scan_bearish, fs.scan_bullish):
+                res = fn(pair, tf, agg_candles[-110:])
+                if res:
+                    found.append(res)
+        except Exception as exc:
+            errs.append(f"{pair} {tf}: {exc}")
     return found, errs
 
 
@@ -463,7 +472,7 @@ class TerminalHandler(BaseHTTPRequestHandler):
             pair = qs.get("pair", ["EUR/USD"])[0]
             tf = qs.get("tf", ["30m"])[0]
             force = qs.get("force", ["0"])[0] == "1"
-            if pair not in fs.FOREX_PAIRS or tf not in ("30m", "1h", "4h"):
+            if pair not in fs.FOREX_PAIRS or tf not in ("30m", "1h", "2h", "4h"):
                 self._send_json({"error": "Invalid pair or timeframe"}, HTTPStatus.BAD_REQUEST)
                 return
             try:
