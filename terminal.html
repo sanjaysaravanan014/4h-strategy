@@ -1933,16 +1933,49 @@
       }));
     }
 
-    document.getElementById("alertBtn").addEventListener("click", () => {
+    function openAlertAtPrice(price) {
       document.getElementById("alertModalTitle").textContent = `Add Alert — ${state.pair}`;
-      const lastClose = state.bars.length ? state.bars[state.bars.length - 1].close : 0;
-      const defaultP = state.activeSetup ? computeEntry(state.activeSetup) : lastClose;
-      document.getElementById("alertPriceInput").value = defaultP ? defaultP.toFixed(state.precision) : "";
+      document.getElementById("alertPriceInput").value = price ? Number(price).toFixed(state.precision) : "";
       document.getElementById("alertNoteInput").value = "";
       document.getElementById("alertCondSelect").value = "auto";
       renderAlertList();
       document.getElementById("alertModal").hidden = false;
-      document.getElementById("alertPriceInput").focus();
+      document.getElementById("alertNoteInput").focus();
+    }
+
+    chartWrap.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      const rect = chartEl.getBoundingClientRect();
+      const p = candleSeries.coordinateToPrice(ev.clientY - rect.top);
+      if (p !== null && !Number.isNaN(p)) openAlertAtPrice(p);
+    });
+
+    (function wireTouchLongPressAlert() {
+      let timer = null, startX = 0, startY = 0;
+      chartWrap.addEventListener("touchstart", (ev) => {
+        if (ev.touches.length !== 1 || state.tool !== "cursor") return;
+        const t = ev.touches[0];
+        startX = t.clientX; startY = t.clientY;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const rect = chartEl.getBoundingClientRect();
+          const p = candleSeries.coordinateToPrice(startY - rect.top);
+          if (p !== null && !Number.isNaN(p)) openAlertAtPrice(p);
+        }, 500);
+      }, { passive: true });
+      chartWrap.addEventListener("touchmove", (ev) => {
+        if (!timer || ev.touches.length !== 1) return;
+        const t = ev.touches[0];
+        if (Math.hypot(t.clientX - startX, t.clientY - startY) > 10) { clearTimeout(timer); timer = null; }
+      }, { passive: true });
+      chartWrap.addEventListener("touchend", () => { clearTimeout(timer); timer = null; }, { passive: true });
+      chartWrap.addEventListener("touchcancel", () => { clearTimeout(timer); timer = null; }, { passive: true });
+    })();
+
+    document.getElementById("alertBtn").addEventListener("click", () => {
+      const lastClose = state.bars.length ? state.bars[state.bars.length - 1].close : 0;
+      const defaultP = state.activeSetup ? computeEntry(state.activeSetup) : lastClose;
+      openAlertAtPrice(defaultP);
     });
     document.getElementById("alertCloseBtn").addEventListener("click", () => { document.getElementById("alertModal").hidden = true; });
     document.getElementById("alertSaveBtn").addEventListener("click", async () => {
