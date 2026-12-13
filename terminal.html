@@ -580,32 +580,28 @@
       }
       .mob-nav-btn.active { color: var(--accent); }
       .mob-nav-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-      .mob-picker {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        background: var(--surface);
-        border-top: 1px solid var(--border);
-        height: 68px;
-        flex-shrink: 0;
-        position: relative;
-      }
-      body[data-mob-view="watchlist"] .mob-picker { display: none; }
-      .mob-wheel {
-        height: 68px;
+      .mob-pair-wheel {
+        display: inline-block;
+        height: 36px;
+        min-width: 82px;
         overflow-y: auto;
         scroll-snap-type: y mandatory;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
-        padding: 20px 0;
+        padding: 4px 8px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
         text-align: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       }
-      .mob-wheel::-webkit-scrollbar { display: none; }
-      .mob-wheel + .mob-wheel { border-left: 1px solid var(--border); }
+      .mob-pair-wheel::-webkit-scrollbar { display: none; }
+      #activePairLabel { display: none; }
       .mob-wheel-item {
         height: 28px;
         line-height: 28px;
         scroll-snap-align: center;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 500;
         color: var(--muted);
         opacity: 0.45;
@@ -613,23 +609,14 @@
         user-select: none;
       }
       .mob-wheel-item.active {
-        font-size: 14px;
+        font-size: 12.5px;
         font-weight: 700;
         color: var(--text);
         opacity: 1;
       }
-      .mob-picker::after {
-        content: "";
-        position: absolute;
-        left: 0; right: 0; top: 20px; height: 28px;
-        border-top: 1px solid var(--border);
-        border-bottom: 1px solid var(--border);
-        pointer-events: none;
-        opacity: 0.55;
-      }
     }
     @media (min-width: 769px) {
-      .mob-picker { display: none; }
+      .mob-pair-wheel { display: none; }
     }
   </style>
 </head>
@@ -637,6 +624,7 @@
   <header>
     <div class="h-left">
       <span class="pair-chip" id="activePairLabel">EUR/USD</span>
+      <div class="mob-pair-wheel" id="mobPairWheel" aria-label="Scroll to change pair"></div>
       <div class="tf-pills" role="group" aria-label="Timeframe">
         <button class="seg-btn active" data-tf="30m">30m</button>
         <button class="seg-btn" data-tf="1h">1h</button>
@@ -756,11 +744,6 @@
       <span class="news-time-soft" id="newsBottomTime"></span>
     </div>
   </footer>
-
-  <div class="mob-picker" id="mobPicker">
-    <div class="mob-wheel" id="mobPairWheel"></div>
-    <div class="mob-wheel" id="mobTfWheel"></div>
-  </div>
 
   <nav class="mob-nav" aria-label="Mobile Navigation">
     <button class="mob-nav-btn active" id="mobChartBtn">
@@ -1812,23 +1795,16 @@
 
     function renderMobileWheels() {
       const pWheel = document.getElementById("mobPairWheel");
-      const tWheel = document.getElementById("mobTfWheel");
-      if (!pWheel || !tWheel) return;
+      if (!pWheel) return;
       const pairs = state.visibleRows.length
         ? [...new Set(state.visibleRows.map((r) => r.pair))]
         : (state.pairs.length ? state.pairs : [state.pair]);
       pWheel.innerHTML = pairs.map((p) =>
         `<div class="mob-wheel-item ${p === state.pair ? "active" : ""}" data-wpair="${p}">${p.replace("/", "")}</div>`
       ).join("");
-      const tfs = ["30m", "1h", "2h", "4h"];
-      tWheel.innerHTML = tfs.map((t) =>
-        `<div class="mob-wheel-item ${t === state.tf ? "active" : ""}" data-wtf="${t}">${t}</div>`
-      ).join("");
 
       const pActive = pWheel.querySelector(".active");
-      if (pActive) pWheel.scrollTop = pActive.offsetTop - 20;
-      const tActive = tWheel.querySelector(".active");
-      if (tActive) tWheel.scrollTop = tActive.offsetTop - 20;
+      if (pActive) pWheel.scrollTop = pActive.offsetTop - 4;
 
       pWheel.querySelectorAll("[data-wpair]").forEach((el) => el.addEventListener("click", () => {
         const p = el.dataset.wpair;
@@ -1836,13 +1812,10 @@
         const tf = match ? (match.targetTf || (match.setup ? match.setup.timeframe : state.tf)) : state.tf;
         loadChart(p, tf, true);
       }));
-      tWheel.querySelectorAll("[data-wtf]").forEach((el) => el.addEventListener("click", () => {
-        loadChart(state.pair, el.dataset.wtf, true, false);
-      }));
     }
 
     (function wireWheelSnap() {
-      let pTimer = null, tTimer = null;
+      let pTimer = null;
       document.getElementById("mobPairWheel")?.addEventListener("scroll", (e) => {
         clearTimeout(pTimer);
         pTimer = setTimeout(() => {
@@ -1853,17 +1826,6 @@
             const match = state.visibleRows.find((r) => r.pair === el.dataset.wpair);
             const tf = match ? (match.targetTf || (match.setup ? match.setup.timeframe : state.tf)) : state.tf;
             loadChart(el.dataset.wpair, tf, true);
-          }
-        }, 120);
-      });
-      document.getElementById("mobTfWheel")?.addEventListener("scroll", (e) => {
-        clearTimeout(tTimer);
-        tTimer = setTimeout(() => {
-          const idx = Math.round(e.target.scrollTop / 28);
-          const items = e.target.querySelectorAll("[data-wtf]");
-          const el = items[Math.max(0, Math.min(items.length - 1, idx))];
-          if (el && el.dataset.wtf !== state.tf) {
-            loadChart(state.pair, el.dataset.wtf, true, false);
           }
         }, 120);
       });
