@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent
 SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
 PLACED_LIMITS_FILE = ROOT / "data" / "placed_limits.json"
+ALERTS_FILE = ROOT / "data" / "price_alerts.json"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
 NEWS_TTL_SEC = 3 * 24 * 3600
 HTML_FILE = ROOT / "terminal.html"
@@ -33,6 +34,7 @@ _CANDLE_CACHE: dict[tuple[str, str], tuple[float, list[fs.Candle]]] = {}
 _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
 _LIMITS_LOCK = threading.Lock()
+_ALERTS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _SENT_NEWS_ALERTS: set[str] = set()
 _SENT_DAILY_NEWS_DIGEST: set[str] = set()
@@ -190,6 +192,35 @@ def _price_alert_loop() -> None:
                     if akey not in _SENT_PRICE_ALERTS:
                         if _send_telegram(f"⏳ {pair} ({tf}) is near 0.75 level — did you place the limits?"):
                             _SENT_PRICE_ALERTS.add(akey)
+
+            # 3. Custom user price alerts
+            with _ALERTS_LOCK:
+                alerts = _load_alerts()
+            if alerts:
+                remaining_alerts = []
+                changed = False
+                for al in alerts:
+                    pair = al.get("pair")
+                    target = float(al.get("price", 0))
+                    cond = al.get("condition", "above")
+                    try:
+                        bars = fetch_chart_candles(pair, "30m", max_bars=4, use_cache=True)
+                    except Exception:
+                        bars = []
+                    if not bars:
+                        remaining_alerts.append(al)
+                        continue
+                    last_bar = bars[-1]
+                    hit = (last_bar.high >= target) if cond == "above" else (last_bar.low <= target)
+                    if hit:
+                        note_part = f" — {al['note']}" if al.get("note") else ""
+                        _send_telegram(f"🔔 Price Alert: {pair} hit {target}{note_part}")
+                        changed = True
+                    else:
+                        remaining_alerts.append(al)
+                if changed:
+                    with _ALERTS_LOCK:
+                        _save_alerts(remaining_alerts)
         except Exception:
             pass
         time.sleep(60)
@@ -416,6 +447,21 @@ def _save_placed_limits(limits_map: dict[str, dict]) -> None:
     PLACED_LIMITS_FILE.write_text(json.dumps(limits_map, indent=2), encoding="utf-8")
 
 
+def _load_alerts() -> list[dict]:
+    if not ALERTS_FILE.exists():
+        return []
+    raw = ALERTS_FILE.read_text(encoding="utf-8").strip()
+    if not raw:
+        return []
+    data = json.loads(raw)
+    return data if isinstance(data, list) else []
+
+
+def _save_alerts(alerts: list[dict]) -> None:
+    ALERTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ALERTS_FILE.write_text(json.dumps(alerts, indent=2), encoding="utf-8")
+
+
 class TerminalHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         return  # Keep console clean
@@ -514,6 +560,12 @@ class TerminalHandler(BaseHTTPRequestHandler):
             self._send_json({"events": _get_high_impact_news()})
             return
 
+        if parsed.path == "/api/alerts":
+            with _ALERTS_LOCK:
+                alerts = _load_alerts()
+            self._send_json({"alerts": alerts})
+            return
+
         self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
@@ -566,6 +618,40 @@ class TerminalHandler(BaseHTTPRequestHandler):
                     _save_placed_limits(limits_map)
                     limits = list(limits_map.values())
                 self._send_json({"ok": True, "limits": limits})
+                return
+
+            if parsed.path == "/api/alerts/add":
+                data = self._read_json()
+                pair = str(data.get("pair") or "").strip()
+                if pair not in fs.FOREX_PAIRS:
+                    raise ValueError("Invalid pair")
+                price = float(data["price"])
+                cond = data.get("condition")
+                if cond not in ("above", "below"):
+                    ref = float(data.get("ref_price", price))
+                    cond = "above" if price >= ref else "below"
+                alert_obj = {
+                    "id": f"{int(time.time() * 1000)}_{pair.replace('/', '')}",
+                    "pair": pair,
+                    "price": price,
+                    "condition": cond,
+                    "note": str(data.get("note") or "").strip(),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                }
+                with _ALERTS_LOCK:
+                    alerts = _load_alerts()
+                    alerts.append(alert_obj)
+                    _save_alerts(alerts)
+                self._send_json({"ok": True, "alerts": alerts})
+                return
+
+            if parsed.path == "/api/alerts/remove":
+                data = self._read_json()
+                aid = str(data.get("id") or "")
+                with _ALERTS_LOCK:
+                    alerts = [a for a in _load_alerts() if a.get("id") != aid]
+                    _save_alerts(alerts)
+                self._send_json({"ok": True, "alerts": alerts})
                 return
         except Exception as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)

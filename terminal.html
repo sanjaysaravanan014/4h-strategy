@@ -639,6 +639,9 @@
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
       <button class="pill-btn" id="fitBtn">Reset</button>
+      <button class="pill-btn" id="alertBtn" title="Add Price Alert" aria-label="Add Price Alert">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </button>
       <button class="pill-btn" id="screenshotBtn" title="Copy Screenshot (Ctrl+Shift+S)" aria-label="Copy Screenshot">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       </button>
@@ -745,6 +748,26 @@
     </div>
   </footer>
 
+  <div class="modal-backdrop" id="alertModal" hidden>
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:14px" id="alertModalTitle">Add Alert</strong>
+        <button class="pill-btn" id="alertCloseBtn" style="padding:2px 8px">×</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <input class="search-box" id="alertPriceInput" type="number" step="any" placeholder="Target price..." />
+        <select class="search-box" id="alertCondSelect">
+          <option value="auto">Auto (Crossing)</option>
+          <option value="above">Crossing Up (≥)</option>
+          <option value="below">Crossing Down (≤)</option>
+        </select>
+      </div>
+      <input class="search-box" id="alertNoteInput" type="text" placeholder="Optional note (e.g. 0.81 entry)..." />
+      <button class="pill-btn solid" id="alertSaveBtn" style="justify-content:center;padding:8px">Create Alert (Telegram)</button>
+      <div id="alertList" style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border);padding-top:8px"></div>
+    </div>
+  </div>
+
   <nav class="mob-nav" aria-label="Mobile Navigation">
     <button class="mob-nav-btn active" id="mobChartBtn">
       <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
@@ -787,6 +810,7 @@
       pairs: [],
       setups: [],
       placedLimits: {},
+      alerts: [],
       newsEvents: [],
       dismissedAgg: new Set(),
       starred: [],
@@ -1285,6 +1309,27 @@
           if (c) { ctx.font = "600 12.5px -apple-system, sans-serif"; ctx.fillStyle = "#2962ff"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(d.text, c.x, c.y); }
         }
       }
+
+      for (const al of state.alerts) {
+        if (al.pair !== state.pair) continue;
+        const y = candleSeries.priceToCoordinate(al.price);
+        if (y === null) continue;
+        ctx.save();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(plotMaxX, y);
+        ctx.stroke();
+        ctx.restore();
+        ctx.font = "600 10px -apple-system, sans-serif";
+        ctx.fillStyle = "#d97706";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`🔔 ${Number(al.price).toFixed(state.precision)}${al.note ? " · " + al.note : ""}`, 8, y - 3);
+      }
+
       if (state.magnet && state.hoverPt && state.tool !== "cursor") {
         const c = pointToCoord(state.hoverPt);
         if (c) { ctx.fillStyle = "#2962ff"; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, Math.PI * 2); ctx.fill(); }
@@ -1854,8 +1899,79 @@
       else setMobileView("watchlist");
     });
 
+    async function loadAlerts() {
+      try {
+        const res = await fetch("/api/alerts");
+        const data = await res.json();
+        state.alerts = Array.isArray(data.alerts) ? data.alerts : [];
+        renderAlertList();
+        drawOverlay();
+      } catch {}
+    }
+
+    function renderAlertList() {
+      const box = document.getElementById("alertList");
+      if (!box) return;
+      if (!state.alerts.length) {
+        box.innerHTML = `<div style="font-size:11.5px;color:var(--muted)">No active price alerts.</div>`;
+        return;
+      }
+      box.innerHTML = state.alerts.map((a) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 6px;background:var(--bg);border-radius:6px">
+          <span><strong>${a.pair}</strong> ${a.condition === "above" ? "≥" : "≤"} ${a.price}${a.note ? ` · <span style="color:var(--muted)">${a.note}</span>` : ""}</span>
+          <button class="pill-btn" data-del-alert="${a.id}" style="padding:2px 7px;color:var(--red)">×</button>
+        </div>
+      `).join("");
+      box.querySelectorAll("[data-del-alert]").forEach((b) => b.addEventListener("click", async () => {
+        const res = await fetch("/api/alerts/remove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: b.dataset.delAlert }),
+        });
+        const d = await res.json();
+        if (d.ok) { state.alerts = d.alerts || []; renderAlertList(); drawOverlay(); }
+      }));
+    }
+
+    document.getElementById("alertBtn").addEventListener("click", () => {
+      document.getElementById("alertModalTitle").textContent = `Add Alert — ${state.pair}`;
+      const lastClose = state.bars.length ? state.bars[state.bars.length - 1].close : 0;
+      const defaultP = state.activeSetup ? computeEntry(state.activeSetup) : lastClose;
+      document.getElementById("alertPriceInput").value = defaultP ? defaultP.toFixed(state.precision) : "";
+      document.getElementById("alertNoteInput").value = "";
+      document.getElementById("alertCondSelect").value = "auto";
+      renderAlertList();
+      document.getElementById("alertModal").hidden = false;
+      document.getElementById("alertPriceInput").focus();
+    });
+    document.getElementById("alertCloseBtn").addEventListener("click", () => { document.getElementById("alertModal").hidden = true; });
+    document.getElementById("alertSaveBtn").addEventListener("click", async () => {
+      const price = parseFloat(document.getElementById("alertPriceInput").value);
+      if (!price || Number.isNaN(price)) { alert("Enter a valid price."); return; }
+      const condSel = document.getElementById("alertCondSelect").value;
+      const ref = state.bars.length ? state.bars[state.bars.length - 1].close : price;
+      const res = await fetch("/api/alerts/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pair: state.pair,
+          price,
+          condition: condSel === "auto" ? null : condSel,
+          ref_price: ref,
+          note: document.getElementById("alertNoteInput").value.trim(),
+        }),
+      });
+      const d = await res.json();
+      if (d.ok) {
+        state.alerts = d.alerts || [];
+        renderAlertList();
+        drawOverlay();
+        document.getElementById("alertModal").hidden = true;
+      }
+    });
+
     applyVisualPrefs();
-    Promise.all([loadPlacedLimits(), loadHighImpactNews(), runScan(false)]);
+    Promise.all([loadPlacedLimits(), loadAlerts(), loadHighImpactNews(), runScan(false)]);
   </script>
 </body>
 </html>
