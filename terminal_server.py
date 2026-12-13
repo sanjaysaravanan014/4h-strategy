@@ -6,6 +6,7 @@ for scanning all 24 pairs, fetching 30m/1h/4h candles, and managing the shortlis
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import threading
@@ -26,6 +27,7 @@ SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
 PLACED_LIMITS_FILE = ROOT / "data" / "placed_limits.json"
 ALERTS_FILE = ROOT / "data" / "price_alerts.json"
+WINNERS_DIR = ROOT / "data" / "ai_winners"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
 NEWS_TTL_SEC = 3 * 24 * 3600
 HTML_FILE = ROOT / "terminal.html"
@@ -270,6 +272,62 @@ def _get_high_impact_news() -> list[dict]:
             return events
         except Exception:
             return cached_events
+
+
+def _rate_chart_with_gemini(image_b64: str, setup: dict | None, pair: str, tf: str, entry_level: float, news_soon: bool) -> dict:
+    """Rate a chart on-demand using Gemini Vision + 1 matching winning reference chart."""
+    key = _load_env_var("GEMINI_API_KEY")
+    if not key:
+        raise ValueError("GEMINI_API_KEY not configured")
+
+    direction = (setup or {}).get("direction", "")
+    ref_file = WINNERS_DIR / ("win_long.png" if direction == "Long" else "win_short.png")
+    if not ref_file.exists():
+        ref_file = WINNERS_DIR / "win_short.png"
+
+    prompt = (
+        "You are an expert Forex trader grading a setup strictly against the user's LQ Grab + body-closure BOS + "
+        "FVG (0.5 equilibrium) + 0.75/0.81 Fib strategy (learned from 15 winning reference setups).\n"
+        "High score (8-10): Clear prior swing Liquidity Grab, strong impulsive directional displacement (NOT choppy overlapping bars), "
+        "decisive BOS body closure, clean FVG/OB sitting at 0.75/0.81, clean structure.\n"
+        "Low score / Reasons to avoid: Choppy sideways candles, weak/slow leg, single aggressive candle pushing 0.5->0.75, "
+        "unclear liquidity sweep, already mitigated/chopped entry, or High-Impact news nearby.\n"
+        f"Current Chart: {pair} ({tf}), Direction: {direction or 'Unknown'}, Entry Level: {entry_level}, "
+        f"FVG: {(setup or {}).get('fvg_zone', 'N/A')}, Bars Waiting: {(setup or {}).get('bars_waiting', 'N/A')}, "
+        f"High-Impact News Within 1h: {news_soon}.\n"
+        "Image 1 is a reference WINNER example. Image 2 is the LIVE chart to grade.\n"
+        "Return strict JSON: {\"score\": <1-10 int>, \"verdict\": \"TAKE\"|\"CAUTION\"|\"AVOID\", "
+        "\"summary\": \"<1 concise sentence>\", \"reasons_to_avoid\": [\"<reason 1>\", ...]}"
+    )
+
+    parts: list[dict] = [{"text": prompt}]
+    if ref_file.exists():
+        ref_b64 = base64.b64encode(ref_file.read_bytes()).decode("ascii")
+        parts.append({"inline_data": {"mime_type": "image/png", "data": ref_b64}})
+
+    clean_b64 = image_b64.split(",", 1)[-1]
+    mime = "image/jpeg" if "image/jpeg" in image_b64[:40] else "image/png"
+    parts.append({"inline_data": {"mime_type": mime, "data": clean_b64}})
+
+    payload = json.dumps({
+        "contents": [{"parts": parts}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+    }).encode("utf-8")
+
+    last_err = None
+    for model in ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            text = raw["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(text)
+            parsed["model"] = model
+            return parsed
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"Gemini Vision failed: {last_err}")
 
 
 def _refresh_candles(pair: str, tf: str) -> list[fs.Candle]:
@@ -652,6 +710,22 @@ class TerminalHandler(BaseHTTPRequestHandler):
                     alerts = [a for a in _load_alerts() if a.get("id") != aid]
                     _save_alerts(alerts)
                 self._send_json({"ok": True, "alerts": alerts})
+                return
+
+            if parsed.path == "/api/ai/rate":
+                data = self._read_json()
+                img = str(data.get("image_b64") or "")
+                if not img:
+                    raise ValueError("image_b64 is required")
+                res = _rate_chart_with_gemini(
+                    img,
+                    data.get("setup"),
+                    str(data.get("pair") or ""),
+                    str(data.get("tf") or ""),
+                    float(data.get("entry_level", 0.81)),
+                    bool(data.get("news_soon", False)),
+                )
+                self._send_json({"ok": True, "result": res})
                 return
         except Exception as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
