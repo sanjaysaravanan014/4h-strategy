@@ -259,6 +259,7 @@ def _get_high_impact_news() -> list[dict]:
                     dt = datetime.fromisoformat(date_str)
                     events.append({
                         "country": country,
+                        "title": str(item.get("title") or "").strip(),
                         "ts_ms": int(dt.timestamp() * 1000),
                         "date": date_str,
                     })

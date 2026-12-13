@@ -512,6 +512,37 @@
       flex-direction: column;
       gap: 10px;
     }
+    .ctx-menu {
+      position: fixed;
+      z-index: 60;
+      min-width: 190px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ctx-menu[hidden] { display: none; }
+    .ctx-item {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ctx-item:hover { background: var(--hover); }
+    .ctx-item.danger { color: var(--red); }
     .modal textarea {
       width: 100%;
       min-height: 96px;
@@ -644,6 +675,9 @@
       <button class="pill-btn" id="alertBtn" title="Add Price Alert" aria-label="Add Price Alert">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
       </button>
+      <button class="pill-btn" id="newsModalBtn" title="Next Week High-Impact News" aria-label="High-Impact News">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15" r="1.8" fill="#ef4444" stroke="none"/></svg>
+      </button>
       <button class="pill-btn" id="screenshotBtn" title="Copy Screenshot (Ctrl+Shift+S)" aria-label="Copy Screenshot">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       </button>
@@ -767,6 +801,18 @@
       <input class="search-box" id="alertNoteInput" type="text" placeholder="Optional note (e.g. 0.81 entry)..." />
       <button class="pill-btn solid" id="alertSaveBtn" style="justify-content:center;padding:8px">Create Alert (Telegram)</button>
       <div id="alertList" style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border);padding-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="ctx-menu" id="chartCtxMenu" hidden></div>
+
+  <div class="modal-backdrop" id="newsModal" hidden>
+    <div class="modal" style="width:min(520px, 94vw)">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:14px">High-Impact News (Upcoming Week)</strong>
+        <button class="pill-btn" id="newsCloseBtn" style="padding:2px 8px">×</button>
+      </div>
+      <div id="newsModalBody" style="max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12px"></div>
     </div>
   </div>
 
@@ -1762,7 +1808,12 @@
       }, "image/png");
     }
     document.getElementById("screenshotBtn").addEventListener("click", takeScreenshot);
-    document.getElementById("fitBtn").addEventListener("click", () => { chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().fitContent(); drawOverlay(); });
+    function resetChartView() {
+      chart.priceScale("right").applyOptions({ autoScale: true });
+      chart.timeScale().fitContent();
+      drawOverlay();
+    }
+    document.getElementById("fitBtn").addEventListener("click", resetChartView);
 
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
@@ -1938,6 +1989,16 @@
       } catch {}
     }
 
+    async function removeAlertById(id) {
+      const res = await fetch("/api/alerts/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const d = await res.json();
+      if (d.ok) { state.alerts = d.alerts || []; renderAlertList(); drawOverlay(); }
+    }
+
     function renderAlertList() {
       const box = document.getElementById("alertList");
       if (!box) return;
@@ -1948,18 +2009,10 @@
       box.innerHTML = state.alerts.map((a) => `
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 6px;background:var(--bg);border-radius:6px">
           <span><strong>${a.pair}</strong> ${a.condition === "above" ? "≥" : "≤"} ${a.price}${a.note ? ` · <span style="color:var(--muted)">${a.note}</span>` : ""}</span>
-          <button class="pill-btn" data-del-alert="${a.id}" style="padding:2px 7px;color:var(--red)">×</button>
+          <button class="pill-btn" data-del-alert="${a.id}" style="padding:2px 7px;color:var(--red)" title="Delete Alert">×</button>
         </div>
       `).join("");
-      box.querySelectorAll("[data-del-alert]").forEach((b) => b.addEventListener("click", async () => {
-        const res = await fetch("/api/alerts/remove", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: b.dataset.delAlert }),
-        });
-        const d = await res.json();
-        if (d.ok) { state.alerts = d.alerts || []; renderAlertList(); drawOverlay(); }
-      }));
+      box.querySelectorAll("[data-del-alert]").forEach((b) => b.addEventListener("click", () => removeAlertById(b.dataset.delAlert)));
     }
 
     function openAlertAtPrice(price) {
@@ -1972,12 +2025,82 @@
       document.getElementById("alertNoteInput").focus();
     }
 
+    const chartCtxMenu = document.getElementById("chartCtxMenu");
+    function hideCtxMenu() { chartCtxMenu.hidden = true; }
+    document.addEventListener("click", (ev) => { if (!chartCtxMenu.contains(ev.target)) hideCtxMenu(); });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { hideCtxMenu(); document.getElementById("newsModal").hidden = true; } });
+
     chartWrap.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
       const rect = chartEl.getBoundingClientRect();
-      const p = candleSeries.coordinateToPrice(ev.clientY - rect.top);
-      if (p !== null && !Number.isNaN(p)) openAlertAtPrice(p);
+      const clickY = ev.clientY - rect.top;
+      const p = candleSeries.coordinateToPrice(clickY);
+      const validPrice = p !== null && !Number.isNaN(p);
+      const nearAlert = state.alerts.find((a) => {
+        if (a.pair !== state.pair) return false;
+        const ay = candleSeries.priceToCoordinate(a.price);
+        return ay !== null && Math.abs(ay - clickY) <= 12;
+      });
+      const priceLabel = validPrice ? Number(p).toFixed(state.precision) : "";
+      let html = `<button class="ctx-item" id="ctxResetBtn"><span>↺ Reset Chart</span></button>`;
+      if (validPrice) {
+        html += `<button class="ctx-item" id="ctxAlertBtn"><span>🔔 Set Alert at ${priceLabel}</span></button>`;
+      }
+      if (nearAlert) {
+        html += `<button class="ctx-item danger" id="ctxDelAlertBtn"><span>🗑 Delete Alert (${nearAlert.price})</span></button>`;
+      }
+      chartCtxMenu.innerHTML = html;
+      chartCtxMenu.hidden = false;
+      const mw = chartCtxMenu.offsetWidth || 200;
+      const mh = chartCtxMenu.offsetHeight || 90;
+      chartCtxMenu.style.left = `${Math.min(ev.clientX, window.innerWidth - mw - 8)}px`;
+      chartCtxMenu.style.top = `${Math.min(ev.clientY, window.innerHeight - mh - 8)}px`;
+
+      document.getElementById("ctxResetBtn").onclick = () => { hideCtxMenu(); resetChartView(); };
+      const ab = document.getElementById("ctxAlertBtn");
+      if (ab) ab.onclick = () => { hideCtxMenu(); openAlertAtPrice(p); };
+      const db = document.getElementById("ctxDelAlertBtn");
+      if (db && nearAlert) db.onclick = () => { hideCtxMenu(); removeAlertById(nearAlert.id); };
     });
+
+    function openNewsModal() {
+      const body = document.getElementById("newsModalBody");
+      const now = Date.now();
+      const upcoming = (state.newsEvents || [])
+        .filter((e) => e.ts_ms >= now - 3600000)
+        .slice()
+        .sort((a, b) => a.ts_ms - b.ts_ms);
+      if (!upcoming.length) {
+        body.innerHTML = `<div style="color:var(--muted);padding:8px 0">No upcoming High-Impact news events found.</div>`;
+      } else {
+        body.innerHTML = upcoming.map((e) => {
+          const dt = new Date(e.ts_ms);
+          const when = dt.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+          const pairs = (state.pairs || []).filter((p) => p.includes(e.country));
+          const chips = pairs.map((p) => `<button class="pill-btn" data-news-pair="${p}" style="padding:2px 6px;font-size:10.5px">${p.replace("/", "")}</button>`).join("");
+          return `
+            <div style="padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:5px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span style="display:flex;align-items:center;gap:6px">
+                  <span style="width:7px;height:7px;border-radius:50%;background:#ef4444;display:inline-block"></span>
+                  <strong>${e.country}</strong>
+                  ${e.title ? `<span style="color:var(--text)">${e.title}</span>` : ""}
+                </span>
+                <span style="color:var(--muted);font-size:11px;white-space:nowrap">${when}</span>
+              </div>
+              ${chips ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${chips}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+        body.querySelectorAll("[data-news-pair]").forEach((b) => b.addEventListener("click", () => {
+          document.getElementById("newsModal").hidden = true;
+          loadChart(b.dataset.newsPair, state.tf, true);
+        }));
+      }
+      document.getElementById("newsModal").hidden = false;
+    }
+    document.getElementById("newsModalBtn").addEventListener("click", openNewsModal);
+    document.getElementById("newsCloseBtn").addEventListener("click", () => { document.getElementById("newsModal").hidden = true; });
 
     (function wireTouchLongPressAlert() {
       let timer = null, startX = 0, startY = 0;
