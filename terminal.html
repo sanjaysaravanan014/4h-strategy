@@ -523,6 +523,32 @@
       background: var(--bg);
       color: var(--text);
     }
+
+    @media (max-width: 768px) {
+      body { height: auto; min-height: 100dvh; overflow-y: auto; }
+      header { height: auto; flex-wrap: wrap; padding: 8px 10px 4px; gap: 6px; }
+      .h-left, .h-right { flex-wrap: wrap; gap: 6px; width: 100%; justify-content: space-between; }
+      .pair-chip { font-size: 12px; padding: 4px 10px; }
+      .seg-btn { padding: 4px 8px; font-size: 11px; }
+      #toggleSidebarBtn { display: none; }
+      .workspace, .workspace.sidebar-collapsed {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 8px;
+        flex: none;
+      }
+      .chart-card { height: 55vh; min-height: 320px; width: 100%; }
+      aside, .workspace.sidebar-collapsed aside { width: 100%; overflow: visible; }
+      .scanner-card { max-height: 360px; }
+      .wl-row { padding: 10px 8px; font-size: 13px; }
+      .btn-limit { padding: 10px; font-size: 13px; }
+      .tool-footer { padding: 0 8px 12px; flex-wrap: wrap; gap: 8px; }
+      .fav-bar { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .fav-btn { width: 32px; height: 32px; flex-shrink: 0; }
+      .settings-pop { width: calc(100vw - 20px); left: 10px; right: 10px; top: 88px; }
+      .agg-popup { white-space: normal; max-width: calc(100vw - 32px); text-align: center; font-size: 11px; }
+    }
   </style>
 </head>
 <body>
