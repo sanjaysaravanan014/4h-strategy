@@ -524,30 +524,62 @@
       color: var(--text);
     }
 
+    .mob-nav { display: none; }
+
     @media (max-width: 768px) {
-      body { height: auto; min-height: 100dvh; overflow-y: auto; }
-      header { height: auto; flex-wrap: wrap; padding: 8px 10px 4px; gap: 6px; }
-      .h-left, .h-right { flex-wrap: wrap; gap: 6px; width: 100%; justify-content: space-between; }
-      .pair-chip { font-size: 12px; padding: 4px 10px; }
-      .seg-btn { padding: 4px 8px; font-size: 11px; }
+      body { height: 100dvh; overflow: hidden; }
+      header { height: auto; flex-wrap: wrap; padding: 6px 8px 2px; gap: 5px; }
+      .h-left, .h-right { gap: 5px; flex-wrap: wrap; }
+      .h-left { flex: 1; }
+      .pair-chip { font-size: 12px; padding: 4px 9px; }
+      .seg-btn { padding: 3px 7px; font-size: 10.5px; }
+      button.pill-btn, a.pill-btn { padding: 4px 9px; font-size: 10.5px; }
       #toggleSidebarBtn { display: none; }
       .workspace, .workspace.sidebar-collapsed {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 8px;
-        flex: none;
+        flex: 1;
+        min-height: 0;
+        padding: 6px 8px;
+        gap: 0;
       }
-      .chart-card { height: 55vh; min-height: 320px; width: 100%; }
-      aside, .workspace.sidebar-collapsed aside { width: 100%; overflow: visible; }
-      .scanner-card { max-height: 360px; }
+      .chart-card { flex: 1; min-height: 0; width: 100%; height: 100%; }
+      aside, .workspace.sidebar-collapsed aside { display: none; width: 100%; height: 100%; min-height: 0; }
+      body[data-mob-view="watchlist"] .chart-card { display: none; }
+      body[data-mob-view="watchlist"] aside { display: flex; }
+      .scanner-card { flex: 1; min-height: 0; max-height: none; }
       .wl-row { padding: 10px 8px; font-size: 13px; }
       .btn-limit { padding: 10px; font-size: 13px; }
-      .tool-footer { padding: 0 8px 12px; flex-wrap: wrap; gap: 8px; }
+      .tool-footer { display: none; padding: 0 8px 6px; flex-wrap: wrap; gap: 6px; }
+      body[data-mob-tools="1"] .tool-footer { display: flex; }
       .fav-bar { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
       .fav-btn { width: 32px; height: 32px; flex-shrink: 0; }
-      .settings-pop { width: calc(100vw - 20px); left: 10px; right: 10px; top: 88px; }
+      .settings-pop { width: calc(100vw - 20px); left: 10px; right: 10px; top: 82px; }
       .agg-popup { white-space: normal; max-width: calc(100vw - 32px); text-align: center; font-size: 11px; }
+      .mob-nav {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+        flex-shrink: 0;
+      }
+      .mob-nav-btn {
+        background: none;
+        border: none;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 4px 2px;
+        cursor: pointer;
+      }
+      .mob-nav-btn.active { color: var(--accent); }
+      .mob-nav-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     }
   </style>
 </head>
@@ -674,6 +706,25 @@
       <span class="news-time-soft" id="newsBottomTime"></span>
     </div>
   </footer>
+
+  <nav class="mob-nav" aria-label="Mobile Navigation">
+    <button class="mob-nav-btn active" id="mobChartBtn">
+      <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+      <span>Chart</span>
+    </button>
+    <button class="mob-nav-btn" id="mobWatchlistBtn">
+      <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span>Watchlist</span>
+    </button>
+    <button class="mob-nav-btn" id="mobToolsBtn">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span>Tools</span>
+    </button>
+    <button class="mob-nav-btn" id="mobLimitBtn">
+      <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      <span id="mobLimitLabel">Limit</span>
+    </button>
+  </nav>
 
   <script>
     const STORAGE_KEY = "fx_user_drawings_v2";
@@ -978,6 +1029,8 @@
         if (isPlaced) {
           document.getElementById("cardLimitBtn").onclick = () => removeLimit(limitMapKey);
         }
+        const mobLbl = document.getElementById("mobLimitLabel");
+        if (mobLbl) mobLbl.textContent = isPlaced ? "Remove" : "Limit";
         return;
       }
       const entry = computeEntry(s);
@@ -996,6 +1049,8 @@
         </div>
       `;
       document.getElementById("cardLimitBtn").onclick = () => isPlaced ? removeLimit(limitMapKey) : placeLimit(s);
+      const mobLbl = document.getElementById("mobLimitLabel");
+      if (mobLbl) mobLbl.textContent = isPlaced ? "Remove" : "Limit";
     }
 
     function drawArrow(x1, y1, x2, y2, color) {
@@ -1397,7 +1452,10 @@
         body.innerHTML = html;
       }
 
-      body.querySelectorAll(".wl-row").forEach((r) => r.addEventListener("click", () => loadChart(r.dataset.pair, r.dataset.tf, true)));
+      body.querySelectorAll(".wl-row").forEach((r) => r.addEventListener("click", () => {
+        loadChart(r.dataset.pair, r.dataset.tf, true);
+        if (window.innerWidth <= 768) setMobileView("chart");
+      }));
       body.querySelectorAll("[data-star]").forEach((b) => b.addEventListener("click", (ev) => toggleStar(b.dataset.star, ev)));
       body.querySelectorAll("[data-flag]").forEach((b) => b.addEventListener("click", (ev) => toggleFlag(b.dataset.flag, ev)));
     }
@@ -1694,6 +1752,29 @@
       const box = document.getElementById("aggressiveAlert");
       if (box.dataset.aggKey) state.dismissedAgg.add(box.dataset.aggKey);
       box.hidden = true;
+    });
+
+    function setMobileView(view) {
+      document.body.setAttribute("data-mob-view", view);
+      document.getElementById("mobChartBtn")?.classList.toggle("active", view === "chart");
+      document.getElementById("mobWatchlistBtn")?.classList.toggle("active", view === "watchlist");
+      if (view === "chart") {
+        setTimeout(() => { chart.applyOptions({ width: chartEl.clientWidth, height: chartEl.clientHeight }); drawOverlay(); }, 30);
+      }
+    }
+    document.getElementById("mobChartBtn").addEventListener("click", () => setMobileView("chart"));
+    document.getElementById("mobWatchlistBtn").addEventListener("click", () => setMobileView("watchlist"));
+    document.getElementById("mobToolsBtn").addEventListener("click", () => {
+      const on = document.body.getAttribute("data-mob-tools") === "1";
+      document.body.setAttribute("data-mob-tools", on ? "0" : "1");
+      document.getElementById("mobToolsBtn").classList.toggle("active", !on);
+      setTimeout(() => { chart.applyOptions({ width: chartEl.clientWidth, height: chartEl.clientHeight }); drawOverlay(); }, 30);
+    });
+    document.getElementById("mobLimitBtn").addEventListener("click", () => {
+      const key = `${state.pair}|${state.tf}`;
+      if (state.placedLimits[key]) removeLimit(key);
+      else if (state.activeSetup) placeLimit(state.activeSetup);
+      else setMobileView("watchlist");
     });
 
     applyVisualPrefs();
