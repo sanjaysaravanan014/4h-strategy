@@ -580,6 +580,56 @@
       }
       .mob-nav-btn.active { color: var(--accent); }
       .mob-nav-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .mob-picker {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        height: 68px;
+        flex-shrink: 0;
+        position: relative;
+      }
+      body[data-mob-view="watchlist"] .mob-picker { display: none; }
+      .mob-wheel {
+        height: 68px;
+        overflow-y: auto;
+        scroll-snap-type: y mandatory;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding: 20px 0;
+        text-align: center;
+      }
+      .mob-wheel::-webkit-scrollbar { display: none; }
+      .mob-wheel + .mob-wheel { border-left: 1px solid var(--border); }
+      .mob-wheel-item {
+        height: 28px;
+        line-height: 28px;
+        scroll-snap-align: center;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        opacity: 0.45;
+        cursor: pointer;
+        user-select: none;
+      }
+      .mob-wheel-item.active {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+        opacity: 1;
+      }
+      .mob-picker::after {
+        content: "";
+        position: absolute;
+        left: 0; right: 0; top: 20px; height: 28px;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        pointer-events: none;
+        opacity: 0.55;
+      }
+    }
+    @media (min-width: 769px) {
+      .mob-picker { display: none; }
     }
   </style>
 </head>
@@ -706,6 +756,11 @@
       <span class="news-time-soft" id="newsBottomTime"></span>
     </div>
   </footer>
+
+  <div class="mob-picker" id="mobPicker">
+    <div class="mob-wheel" id="mobPairWheel"></div>
+    <div class="mob-wheel" id="mobTfWheel"></div>
+  </div>
 
   <nav class="mob-nav" aria-label="Mobile Navigation">
     <button class="mob-nav-btn active" id="mobChartBtn">
@@ -1291,6 +1346,7 @@
       updateScorecard();
       updateNewsIndicators();
       checkAggressiveMove();
+      renderMobileWheels();
       requestAnimationFrame(drawOverlay);
 
       if (state.visibleRows.length > 1) {
@@ -1753,6 +1809,65 @@
       if (box.dataset.aggKey) state.dismissedAgg.add(box.dataset.aggKey);
       box.hidden = true;
     });
+
+    function renderMobileWheels() {
+      const pWheel = document.getElementById("mobPairWheel");
+      const tWheel = document.getElementById("mobTfWheel");
+      if (!pWheel || !tWheel) return;
+      const pairs = state.visibleRows.length
+        ? [...new Set(state.visibleRows.map((r) => r.pair))]
+        : (state.pairs.length ? state.pairs : [state.pair]);
+      pWheel.innerHTML = pairs.map((p) =>
+        `<div class="mob-wheel-item ${p === state.pair ? "active" : ""}" data-wpair="${p}">${p.replace("/", "")}</div>`
+      ).join("");
+      const tfs = ["30m", "1h", "2h", "4h"];
+      tWheel.innerHTML = tfs.map((t) =>
+        `<div class="mob-wheel-item ${t === state.tf ? "active" : ""}" data-wtf="${t}">${t}</div>`
+      ).join("");
+
+      const pActive = pWheel.querySelector(".active");
+      if (pActive) pWheel.scrollTop = pActive.offsetTop - 20;
+      const tActive = tWheel.querySelector(".active");
+      if (tActive) tWheel.scrollTop = tActive.offsetTop - 20;
+
+      pWheel.querySelectorAll("[data-wpair]").forEach((el) => el.addEventListener("click", () => {
+        const p = el.dataset.wpair;
+        const match = state.visibleRows.find((r) => r.pair === p);
+        const tf = match ? (match.targetTf || (match.setup ? match.setup.timeframe : state.tf)) : state.tf;
+        loadChart(p, tf, true);
+      }));
+      tWheel.querySelectorAll("[data-wtf]").forEach((el) => el.addEventListener("click", () => {
+        loadChart(state.pair, el.dataset.wtf, true, false);
+      }));
+    }
+
+    (function wireWheelSnap() {
+      let pTimer = null, tTimer = null;
+      document.getElementById("mobPairWheel")?.addEventListener("scroll", (e) => {
+        clearTimeout(pTimer);
+        pTimer = setTimeout(() => {
+          const idx = Math.round(e.target.scrollTop / 28);
+          const items = e.target.querySelectorAll("[data-wpair]");
+          const el = items[Math.max(0, Math.min(items.length - 1, idx))];
+          if (el && el.dataset.wpair !== state.pair) {
+            const match = state.visibleRows.find((r) => r.pair === el.dataset.wpair);
+            const tf = match ? (match.targetTf || (match.setup ? match.setup.timeframe : state.tf)) : state.tf;
+            loadChart(el.dataset.wpair, tf, true);
+          }
+        }, 120);
+      });
+      document.getElementById("mobTfWheel")?.addEventListener("scroll", (e) => {
+        clearTimeout(tTimer);
+        tTimer = setTimeout(() => {
+          const idx = Math.round(e.target.scrollTop / 28);
+          const items = e.target.querySelectorAll("[data-wtf]");
+          const el = items[Math.max(0, Math.min(items.length - 1, idx))];
+          if (el && el.dataset.wtf !== state.tf) {
+            loadChart(state.pair, el.dataset.wtf, true, false);
+          }
+        }, 120);
+      });
+    })();
 
     function setMobileView(view) {
       document.body.setAttribute("data-mob-view", view);
