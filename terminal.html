@@ -425,8 +425,8 @@
       align-items: center;
       transition: opacity 0.12s, color 0.12s;
     }
-    .wl-row:hover .flag-btn { opacity: 0.8; }
-    .flag-btn.flagged { color: #eab308; opacity: 1; }
+    .wl-row:hover .flag-btn { opacity: 0.85; }
+    .flag-btn.flagged { color: #f23645; opacity: 1; }
     .search-row { display: flex; gap: 5px; }
     .search-box {
       flex: 1;
@@ -472,8 +472,6 @@
     .pill.buy { background: rgba(11, 135, 91, 0.14); color: var(--green); }
     .pill.sell { background: rgba(217, 45, 32, 0.14); color: var(--red); }
     .pill.tf { background: var(--surface); border: 1px solid var(--border); color: var(--muted); min-width: 34px; text-align: center; }
-    .star-btn { background: none; border: none; cursor: pointer; font-size: 13px; color: var(--muted); }
-    .star-btn.starred { color: #f59e0b; }
 
     .settings-pop {
       position: absolute;
@@ -700,15 +698,15 @@
           <span id="scanMeta">—</span>
         </div>
         <div class="tabs">
-          <button class="tab-btn star-tab" data-tab="starred" title="Flagged &amp; Starred">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4V4z"/></svg>
+          <button class="tab-btn star-tab" data-tab="starred" title="Flagged">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5h18l-5 7 5 7H3V5z"/></svg>
           </button>
           <button class="tab-btn active" data-tab="scanned" title="Scanned Setups">S</button>
           <button class="tab-btn" data-tab="all" title="All Pairs (24)">All</button>
         </div>
         <div class="search-row">
           <input class="search-box" id="searchInput" type="search" placeholder="Search... (Space = Next)" />
-          <button class="clear-stars-btn" id="clearStarsBtn" hidden>Clear ★</button>
+          <button class="clear-stars-btn" id="clearStarsBtn" hidden>Clear</button>
         </div>
         <div class="list-scroll" id="watchlistBody"></div>
       </section>
@@ -1444,13 +1442,12 @@
     function renderRowHtml({ pair, setup, targetTf }) {
       const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
       const fKey = `${pair}|${rowTf}`;
-      const isStarred = state.starred.includes(pair);
       const isFlagged = state.flagged.includes(fKey);
       const selected = pair === state.pair && rowTf === state.tf;
       const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : `<span class="pill tf" style="opacity:0.4">—</span>`);
       const flagSvg = isFlagged
-        ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3v18h2v-7h10l-2-4 2-4H7V3H5z"/></svg>`
-        : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4h12l-2 4 2 4H5"/></svg>`;
+        ? `<svg width="13" height="11" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 2h19l-5 8 5 8H2V2z"/></svg>`
+        : `<svg width="13" height="11" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 2h19l-5 8 5 8H2V2z"/></svg>`;
       return `
         <div class="wl-row ${selected ? "selected" : ""}" data-pair="${pair}" data-tf="${rowTf}">
           <div class="wl-left">
@@ -1459,7 +1456,6 @@
           </div>
           <div class="wl-right">
             ${tfPill}
-            <button class="star-btn ${isStarred ? "starred" : ""}" data-star="${pair}">★</button>
           </div>
         </div>
       `;
@@ -1472,8 +1468,8 @@
       };
       setTabTitle("scanned", `Scanned (${state.setups.length})`);
       setTabTitle("all", `All Pairs (${state.pairs.length})`);
-      setTabTitle("starred", `Flagged (${state.flagged.length}) / Starred (${state.starred.length})`);
-      document.getElementById("clearStarsBtn").hidden = state.tab !== "starred" || state.starred.length === 0;
+      setTabTitle("starred", `Flagged (${state.flagged.length})`);
+      document.getElementById("clearStarsBtn").hidden = state.tab !== "starred" || state.flagged.length === 0;
 
       const q = state.search.trim().toUpperCase();
       let rows = [];
@@ -1482,20 +1478,11 @@
       } else if (state.tab === "all") {
         rows = state.pairs.map((p) => ({ pair: p, setup: bestSetup(p), targetTf: null }));
       } else {
-        const seenKeys = new Set();
         for (const k of state.flagged) {
           const [pair, tf] = k.split("|");
           if (!pair || !tf) continue;
           const setup = state.setups.find((s) => s.pair === pair && s.timeframe === tf) || null;
           rows.push({ pair, setup, targetTf: tf });
-          seenKeys.add(k);
-        }
-        for (const p of state.starred) {
-          const setup = bestSetup(p);
-          const tf = setup ? setup.timeframe : state.tf;
-          if (!seenKeys.has(`${p}|${tf}`)) {
-            rows.push({ pair: p, setup, targetTf: tf });
-          }
         }
       }
       if (q) rows = rows.filter((r) => r.pair.includes(q));
@@ -1547,10 +1534,10 @@
         if (placedRows.length) {
           html += `<div class="wl-sec-head">Placed Limits · ${placedRows.length}</div>` + placedRows.map(renderRowHtml).join("");
         }
-        const sortedStarred = dedupedRows.slice().sort(byAlpha);
-        html += sortedStarred.length
-          ? `<div class="wl-sec-head">Flagged &amp; Starred · ${sortedStarred.length}</div>` + sortedStarred.map(renderRowHtml).join("")
-          : (!placedRows.length ? `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged or starred pairs yet.</div>` : "");
+        const sortedFlagged = dedupedRows.slice().sort(byAlpha);
+        html += sortedFlagged.length
+          ? `<div class="wl-sec-head">Flagged · ${sortedFlagged.length}</div>` + sortedFlagged.map(renderRowHtml).join("")
+          : (!placedRows.length ? `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged pairs yet.</div>` : "");
         body.innerHTML = html;
       }
 
@@ -1558,7 +1545,6 @@
         loadChart(r.dataset.pair, r.dataset.tf, true);
         if (window.innerWidth <= 768) setMobileView("chart");
       }));
-      body.querySelectorAll("[data-star]").forEach((b) => b.addEventListener("click", (ev) => toggleStar(b.dataset.star, ev)));
       body.querySelectorAll("[data-flag]").forEach((b) => b.addEventListener("click", (ev) => toggleFlag(b.dataset.flag, ev)));
     }
 
@@ -1704,7 +1690,7 @@
     document.getElementById("magnetBtn").addEventListener("click", () => { state.magnet = !state.magnet; savePrefs(); applyVisualPrefs(); });
     document.getElementById("undoDrawBtn").addEventListener("click", () => { const list = getUserDrawings(); if (list.length) { list.pop(); saveUserDrawings(list); drawOverlay(); } });
     document.getElementById("clearDrawBtn").addEventListener("click", () => { saveUserDrawings([]); setTool("cursor"); });
-    document.getElementById("clearStarsBtn").addEventListener("click", async () => { state.starred = []; renderWatchlist(); await saveStarredToServer(); });
+    document.getElementById("clearStarsBtn").addEventListener("click", () => { state.flagged = []; localStorage.setItem("fx_flagged_tf_v1", "[]"); renderWatchlist(); });
     document.getElementById("toggleSidebarBtn").addEventListener("click", () => document.getElementById("workspace").classList.toggle("sidebar-collapsed"));
     document.getElementById("settingsBtn").addEventListener("click", () => { const p = document.getElementById("settingsPop"); p.hidden = !p.hidden; });
     document.getElementById("themeSelect").addEventListener("change", (e) => {
