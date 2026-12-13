@@ -547,6 +547,20 @@ class TerminalHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path in ("/logo.png", "/favicon.ico"):
+            logo_file = ROOT / "logo.png"
+            if not logo_file.exists():
+                self._send_json({"error": "logo.png missing"}, HTTPStatus.NOT_FOUND)
+                return
+            body = logo_file.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         if parsed.path == "/":
             if not HTML_FILE.exists():
                 self._send_json({"error": "terminal.html missing"}, HTTPStatus.NOT_FOUND)
