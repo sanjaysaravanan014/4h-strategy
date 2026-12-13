@@ -637,6 +637,7 @@
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
       <button class="pill-btn" id="aiRateBtn" title="AI Setup Rating (On-Demand)">✨ AI Rate</button>
+      <button class="pill-btn" id="aiScoreBtn" hidden title="Click to view AI Rating &amp; Reason"></button>
       <button class="pill-btn" id="fitBtn">Reset</button>
       <button class="pill-btn" id="alertBtn" title="Add Price Alert" aria-label="Add Price Alert">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -826,6 +827,8 @@
       pairs: [],
       setups: [],
       placedLimits: {},
+      aiRatings: {},
+      aiRatingBusyKey: null,
       alerts: [],
       newsEvents: [],
       dismissedAgg: new Set(),
@@ -1059,6 +1062,7 @@
         renderWatchlist();
         updateScorecard();
         requestAnimationFrame(drawOverlay);
+        autoRatePlacedLimit(setup);
       } catch (err) {
         if (btn) { btn.disabled = false; btn.textContent = "Place Limit"; }
         alert("Failed to place limit: " + err.message);
@@ -1090,6 +1094,7 @@
     }
 
     function updateScorecard() {
+      updateAiScoreButton();
       const body = document.getElementById("setupCardBody");
       const s = state.activeSetup;
       const limitMapKey = `${state.pair}|${state.tf}`;
@@ -2007,6 +2012,116 @@
       }
     });
 
+    function captureChartImageB64() {
+      const baseCanvas = chart.takeScreenshot();
+      const maxW = 1000;
+      const scale = baseCanvas.width > maxW ? (maxW / baseCanvas.width) : 1;
+      const out = document.createElement("canvas");
+      out.width = Math.round(baseCanvas.width * scale);
+      out.height = Math.round(baseCanvas.height * scale);
+      const octx = out.getContext("2d");
+      octx.drawImage(baseCanvas, 0, 0, out.width, out.height);
+      octx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
+      return out.toDataURL("image/jpeg", 0.82);
+    }
+
+    function getRatingForKey(key) {
+      return state.placedLimits[key]?.ai_rating || state.aiRatings[key] || null;
+    }
+
+    function updateAiScoreButton() {
+      const btn = document.getElementById("aiScoreBtn");
+      if (!btn) return;
+      const key = `${state.pair}|${state.tf}`;
+      if (state.aiRatingBusyKey === key) {
+        btn.hidden = false;
+        btn.textContent = "✨ Rating...";
+        btn.style.color = "";
+        btn.style.borderColor = "";
+        return;
+      }
+      const r = getRatingForKey(key);
+      if (!r) {
+        btn.hidden = true;
+        return;
+      }
+      const sc = Number(r.score);
+      const color = sc >= 8 ? "var(--green)" : (sc >= 5 ? "#d97706" : "var(--red)");
+      btn.hidden = false;
+      btn.textContent = `✨ ${r.score ?? "?"}/10`;
+      btn.style.color = color;
+      btn.style.borderColor = color;
+    }
+
+    function showAiResultModal(r, pair = state.pair, tf = state.tf) {
+      const scoreColor = r.score >= 8 ? "var(--green)" : (r.score >= 5 ? "#d97706" : "var(--red)");
+      const reasons = Array.isArray(r.reasons_to_avoid) && r.reasons_to_avoid.length
+        ? `<ul style="margin:4px 0 0 18px;display:flex;flex-direction:column;gap:4px">${r.reasons_to_avoid.map((x) => `<li>${x}</li>`).join("")}</ul>`
+        : `<div style="color:var(--green)">No major red flags spotted.</div>`;
+      document.getElementById("aiModalTitle").textContent = `✨ AI Rating — ${pair} (${tf})`;
+      document.getElementById("aiConfirmPane").hidden = true;
+      const rp = document.getElementById("aiResultPane");
+      rp.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg);padding:8px 10px;border-radius:8px">
+          <strong style="font-size:18px;color:${scoreColor}">${r.score ?? "?"} / 10</strong>
+          <span class="pill" style="background:var(--surface);border:1px solid var(--border);font-weight:700">${r.verdict || "—"}</span>
+        </div>
+        <div>${r.summary || ""}</div>
+        <div><strong>Reasons to Avoid / Watch:</strong>${reasons}</div>
+      `;
+      rp.hidden = false;
+      document.getElementById("aiModal").hidden = false;
+    }
+
+    async function requestAiRating({ pair, tf, setup, saveToLimit = false }) {
+      const image_b64 = captureChartImageB64();
+      const newsSoon = !document.getElementById("newsTopAlert").hidden;
+      const key = `${pair}|${tf}`;
+      const res = await fetch("/api/ai/rate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_b64,
+          pair,
+          tf,
+          setup,
+          entry_level: state.entryLevel,
+          news_soon: newsSoon,
+          save_to_limit: saveToLimit,
+          limit_key: saveToLimit ? key : "",
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || `HTTP ${res.status}`);
+      const r = d.result || {};
+      state.aiRatings[key] = r;
+      if (state.placedLimits[key]) state.placedLimits[key].ai_rating = r;
+      updateAiScoreButton();
+      return r;
+    }
+
+    async function autoRatePlacedLimit(setup) {
+      if (!setup || !setup.pair || !setup.timeframe) return;
+      const key = `${setup.pair}|${setup.timeframe}`;
+      state.aiRatingBusyKey = key;
+      updateAiScoreButton();
+      try {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await requestAiRating({ pair: setup.pair, tf: setup.timeframe, setup, saveToLimit: true });
+      } catch (err) {
+        console.warn("Auto AI rating failed:", err);
+      } finally {
+        if (state.aiRatingBusyKey === key) state.aiRatingBusyKey = null;
+        updateAiScoreButton();
+      }
+    }
+
+    document.getElementById("aiScoreBtn").addEventListener("click", () => {
+      const key = `${state.pair}|${state.tf}`;
+      const r = getRatingForKey(key);
+      if (r) showAiResultModal(r, state.pair, state.tf);
+    });
+
     document.getElementById("aiRateBtn").addEventListener("click", () => {
       document.getElementById("aiModalTitle").textContent = `✨ AI Rate — ${state.pair} (${state.tf})`;
       document.getElementById("aiConfirmText").textContent =
@@ -2024,48 +2139,14 @@
       btn.disabled = true;
       btn.textContent = "Analyzing...";
       try {
-        const baseCanvas = chart.takeScreenshot();
-        const maxW = 1000;
-        const scale = baseCanvas.width > maxW ? (maxW / baseCanvas.width) : 1;
-        const out = document.createElement("canvas");
-        out.width = Math.round(baseCanvas.width * scale);
-        out.height = Math.round(baseCanvas.height * scale);
-        const octx = out.getContext("2d");
-        octx.drawImage(baseCanvas, 0, 0, out.width, out.height);
-        octx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
-        const image_b64 = out.toDataURL("image/jpeg", 0.82);
-
-        const newsSoon = !document.getElementById("newsTopAlert").hidden;
-        const res = await fetch("/api/ai/rate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            image_b64,
-            pair: state.pair,
-            tf: state.tf,
-            setup: state.activeSetup,
-            entry_level: state.entryLevel,
-            news_soon: newsSoon,
-          }),
+        const key = `${state.pair}|${state.tf}`;
+        const r = await requestAiRating({
+          pair: state.pair,
+          tf: state.tf,
+          setup: state.activeSetup,
+          saveToLimit: !!state.placedLimits[key],
         });
-        const d = await res.json();
-        if (!res.ok || !d.ok) throw new Error(d.error || `HTTP ${res.status}`);
-        const r = d.result || {};
-        const scoreColor = r.score >= 8 ? "var(--green)" : (r.score >= 5 ? "#d97706" : "var(--red)");
-        const reasons = Array.isArray(r.reasons_to_avoid) && r.reasons_to_avoid.length
-          ? `<ul style="margin:4px 0 0 18px;display:flex;flex-direction:column;gap:4px">${r.reasons_to_avoid.map((x) => `<li>${x}</li>`).join("")}</ul>`
-          : `<div style="color:var(--green)">No major red flags spotted.</div>`;
-        document.getElementById("aiConfirmPane").hidden = true;
-        const rp = document.getElementById("aiResultPane");
-        rp.innerHTML = `
-          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg);padding:8px 10px;border-radius:8px">
-            <strong style="font-size:18px;color:${scoreColor}">${r.score ?? "?"} / 10</strong>
-            <span class="pill" style="background:var(--surface);border:1px solid var(--border);font-weight:700">${r.verdict || "—"}</span>
-          </div>
-          <div>${r.summary || ""}</div>
-          <div><strong>Reasons to Avoid / Watch:</strong>${reasons}</div>
-        `;
-        rp.hidden = false;
+        showAiResultModal(r, state.pair, state.tf);
       } catch (err) {
         btn.disabled = false;
         btn.textContent = "Confirm & Rate";

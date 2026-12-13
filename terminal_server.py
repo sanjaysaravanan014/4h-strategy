@@ -717,14 +717,23 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 img = str(data.get("image_b64") or "")
                 if not img:
                     raise ValueError("image_b64 is required")
+                pair = str(data.get("pair") or "")
+                tf = str(data.get("tf") or "")
                 res = _rate_chart_with_gemini(
                     img,
                     data.get("setup"),
-                    str(data.get("pair") or ""),
-                    str(data.get("tf") or ""),
+                    pair,
+                    tf,
                     float(data.get("entry_level", 0.81)),
                     bool(data.get("news_soon", False)),
                 )
+                limit_key = str(data.get("limit_key") or (f"{pair}|{tf}" if data.get("save_to_limit") else ""))
+                if limit_key:
+                    with _LIMITS_LOCK:
+                        limits_map = _load_placed_limits()
+                        if limit_key in limits_map:
+                            limits_map[limit_key]["ai_rating"] = res
+                            _save_placed_limits(limits_map)
                 self._send_json({"ok": True, "result": res})
                 return
         except Exception as exc:
