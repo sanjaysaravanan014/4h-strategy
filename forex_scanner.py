@@ -51,6 +51,7 @@ class Setup:
     fvg_zone: str
     bars_waiting: int
     status: str
+    bos_origin_ts: int = 0
 
 
 def pip_size(pair: str) -> float:
@@ -175,6 +176,7 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             swing_extreme_ts=candles[h2_idx].ts_ms,
             bos_level=round(bos_level, 5),
             bos_ts=candles[bos_idx].ts_ms,
+            bos_origin_ts=candles[bos_low_idx].ts_ms,
             entry_081=round(entry_081, 5),
             sl_100=round(h2, 5),
             tp_000=round(swing_low, 5),
@@ -262,6 +264,7 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             swing_extreme_ts=candles[l2_idx].ts_ms,
             bos_level=round(bos_level, 5),
             bos_ts=candles[bos_idx].ts_ms,
+            bos_origin_ts=candles[bos_high_idx].ts_ms,
             entry_081=round(entry_081, 5),
             sl_100=round(l2, 5),
             tp_000=round(swing_high, 5),

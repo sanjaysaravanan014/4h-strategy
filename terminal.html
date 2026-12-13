@@ -1259,17 +1259,33 @@
         const lqT1 = Math.floor(s.lq_grab_ts / 1000);
         const swT = Math.floor(s.swing_extreme_ts / 1000);
         const bosT = Math.floor(s.bos_ts / 1000);
+        let bosOriginT = s.bos_origin_ts ? Math.floor(s.bos_origin_ts / 1000) : 0;
+        if (!bosOriginT && s.bos_level != null) {
+          const cand = state.bars.filter((b) => b.time < swT).slice(-35);
+          if (cand.length) {
+            const best = cand.reduce((a, b) => {
+              const pa = s.direction === "Short" ? a.low : a.high;
+              const pb = s.direction === "Short" ? b.low : b.high;
+              return Math.abs(pb - s.bos_level) < Math.abs(pa - s.bos_level) ? b : a;
+            });
+            bosOriginT = best.time;
+          }
+        }
         const xSw = ts.timeToCoordinate(swT), xLast = ts.timeToCoordinate(lastBarTime);
         const xLq1 = ts.timeToCoordinate(lqT1), xBos2 = ts.timeToCoordinate(bosT);
+        const xBos1 = bosOriginT ? ts.timeToCoordinate(bosOriginT) : null;
         const ySL = candleSeries.priceToCoordinate(s.sl_100);
         const yEntry = candleSeries.priceToCoordinate(computeEntry(s));
         const yTP = candleSeries.priceToCoordinate(s.tp_000);
         const yLq = candleSeries.priceToCoordinate(s.lq_grab_level);
         const yBos = candleSeries.priceToCoordinate(s.bos_level);
 
-        if (xLq1 !== null && xSw !== null && yLq !== null && xSw > xLq1) drawArrow(xLq1, yLq, xSw, yLq, arrowColor);
+        if (xSw !== null && yLq !== null) {
+          const lqX1 = xLq1 !== null ? xLq1 : (lqT1 < swT ? 0 : null);
+          if (lqX1 !== null && xSw > lqX1) drawArrow(lqX1, yLq, xSw, yLq, arrowColor);
+        }
         if (xBos2 !== null && yBos !== null) {
-          const bosX1 = xLq1 !== null ? xLq1 : xBos2 - 60;
+          const bosX1 = xBos1 !== null ? xBos1 : (bosOriginT && bosOriginT < bosT ? 0 : (xLq1 !== null ? xLq1 : xBos2 - 60));
           if (xBos2 > bosX1) drawArrow(bosX1, yBos, xBos2, yBos, arrowColor);
         }
 
