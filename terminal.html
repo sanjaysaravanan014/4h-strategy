@@ -660,11 +660,11 @@
         <option value="dark">Dark Mode</option>
       </select>
     </div>
-    <div class="set-row"><span>Bullish Candle</span><input type="color" id="bullColor" value="#c7b278" /></div>
-    <div class="set-row"><span>Bearish Candle</span><input type="color" id="bearColor" value="#1e222d" /></div>
+    <div class="set-row"><span>Bullish Candle</span><input type="color" id="bullColor" value="#2962ff" /></div>
+    <div class="set-row"><span>Bearish Candle</span><input type="color" id="bearColor" value="#000000" /></div>
     <div class="set-row"><span>Fib Lines (0 / 1)</span><input type="color" id="fibColor" value="#8c919e" /></div>
     <div class="set-row"><span>Fib Entry (0.75/0.81)</span><input type="color" id="fibEntryColor" value="#c7b278" /></div>
-    <div class="set-row"><span>Position TP Zone</span><input type="color" id="posTpColor" value="#c7b278" /></div>
+    <div class="set-row"><span>Position TP Zone</span><input type="color" id="posTpColor" value="#9aa3b2" /></div>
     <div class="set-row"><span>Position SL Zone</span><input type="color" id="posSlColor" value="#2962ff" /></div>
     <div class="set-row"><label for="autoOverlayChk">Strategy Markings</label><input type="checkbox" id="autoOverlayChk" checked /></div>
     <div class="set-row"><label for="gridChk">Grid Lines</label><input type="checkbox" id="gridChk" /></div>
@@ -806,8 +806,15 @@
 
   <script>
     const STORAGE_KEY = "fx_user_drawings_v2";
-    const PREFS_KEY = "fx_terminal_prefs_v2";
-    const savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+    const PREFS_KEY = "fx_terminal_prefs_v3";
+    const legacyPrefs = JSON.parse(localStorage.getItem("fx_terminal_prefs_v2") || "{}");
+    const savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "null") || {
+      entryLevel: legacyPrefs.entryLevel,
+      theme: legacyPrefs.theme,
+      autoOverlay: legacyPrefs.autoOverlay,
+      showGrid: legacyPrefs.showGrid,
+      magnet: legacyPrefs.magnet,
+    };
 
     const state = {
       pair: "EUR/USD",
@@ -816,11 +823,11 @@
       tab: "scanned",
       theme: savedPrefs.theme || "emerald",
       bullColor: savedPrefs.bullColor || "#2962ff",
-      bearColor: savedPrefs.bearColor || "#1e222d",
+      bearColor: savedPrefs.bearColor || "#000000",
       fibColor: savedPrefs.fibColor || "#8c919e",
       fibEntryColor: savedPrefs.fibEntryColor || "#c7b278",
       posTpColor: savedPrefs.posTpColor || "#9aa3b2",
-      posSlColor: savedPrefs.posSlColor || "#9aa3b2",
+      posSlColor: savedPrefs.posSlColor || "#2962ff",
       autoOverlay: savedPrefs.autoOverlay !== false,
       showGrid: !!savedPrefs.showGrid,
       magnet: !!savedPrefs.magnet,
@@ -1198,9 +1205,9 @@
       const yTP = candleSeries.priceToCoordinate(g.tp);
       if (!c1 || !c2 || ySL === null || yTP === null) return;
       const x1 = Math.min(c1.x, c2.x), x2 = Math.max(c1.x, c2.x, x1 + 48), yE = c1.y;
-      ctx.fillStyle = hexToRgba(state.posTpColor, 0.2);
+      ctx.fillStyle = hexToRgba(state.posTpColor, 0.28);
       ctx.fillRect(x1, Math.min(yE, yTP), x2 - x1, Math.abs(yTP - yE));
-      ctx.fillStyle = hexToRgba(state.posSlColor, 0.2);
+      ctx.fillStyle = hexToRgba(state.posSlColor, 0.42);
       ctx.fillRect(x1, Math.min(yE, ySL), x2 - x1, Math.abs(ySL - yE));
       ctx.strokeStyle = "#787b86";
       ctx.lineWidth = 1;
@@ -1271,9 +1278,9 @@
           const x2 = Math.max(x1 + 80, Math.min(plotMaxX, (xLast !== null ? xLast : xSw + 120) + 60));
           const boxX1 = x1 + (x2 - x1) * 0.45, boxX2 = x2 - 8;
 
-          ctx.fillStyle = hexToRgba(state.posSlColor, 0.18);
+          ctx.fillStyle = hexToRgba(state.posSlColor, 0.42);
           ctx.fillRect(boxX1, Math.min(yEntry, ySL), boxX2 - boxX1, Math.abs(ySL - yEntry));
-          ctx.fillStyle = hexToRgba(state.posTpColor, 0.18);
+          ctx.fillStyle = hexToRgba(state.posTpColor, 0.28);
           ctx.fillRect(boxX1, Math.min(yEntry, yTP), boxX2 - boxX1, Math.abs(yTP - yEntry));
 
           ctx.font = "10.5px -apple-system, BlinkMacSystemFont, sans-serif";
@@ -1700,11 +1707,6 @@
     document.getElementById("settingsBtn").addEventListener("click", () => { const p = document.getElementById("settingsPop"); p.hidden = !p.hidden; });
     document.getElementById("themeSelect").addEventListener("change", (e) => {
       state.theme = e.target.value;
-      if (state.theme === "emerald") {
-        state.bullColor = "#2962ff"; state.bearColor = "#1e222d"; state.posTpColor = "#9aa3b2"; state.posSlColor = "#9aa3b2";
-      } else if (state.theme === "light") {
-        state.bullColor = "#c7b278"; state.bearColor = "#1e222d"; state.posTpColor = "#c7b278"; state.posSlColor = "#2962ff";
-      }
       savePrefs(); applyVisualPrefs();
     });
     document.getElementById("bullColor").addEventListener("input", (e) => { state.bullColor = e.target.value; savePrefs(); applyVisualPrefs(); });
