@@ -43,6 +43,85 @@ _FLAGGED_LOCK = threading.Lock()
 _DRAWINGS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _SENT_NEWS_ALERTS: set[str] = set()
+
+_SYNCED_DOCS = {
+    "placed_limits.json",
+    "price_alerts.json",
+    "flagged_pairs.json",
+    "user_drawings.json",
+    "user_shortlist.json",
+    "scan_shortlist.json",
+}
+_FIRESTORE_LOCK = threading.Lock()
+_FIRESTORE_DB = None
+_FIRESTORE_INIT_DONE = False
+
+
+def _get_firestore_db():
+    global _FIRESTORE_DB, _FIRESTORE_INIT_DONE
+    if _FIRESTORE_INIT_DONE:
+        return _FIRESTORE_DB
+    with _FIRESTORE_LOCK:
+        if _FIRESTORE_INIT_DONE:
+            return _FIRESTORE_DB
+        _FIRESTORE_INIT_DONE = True
+        try:
+            import firebase_admin
+            from firebase_admin import credentials, firestore
+
+            cred_json = os.environ.get("FIREBASE_CREDENTIALS_JSON", "").strip()
+            cred_path = os.environ.get("FIREBASE_CREDENTIALS_PATH", "").strip()
+            if cred_json:
+                cred = credentials.Certificate(json.loads(cred_json))
+            elif cred_path and Path(cred_path).exists():
+                cred = credentials.Certificate(cred_path)
+            else:
+                return None
+
+            if not firebase_admin._apps:
+                firebase_admin.initialize_app(cred)
+            _FIRESTORE_DB = firestore.client()
+            print("[Firebase] Firestore sync enabled.", flush=True)
+        except Exception as exc:
+            print(f"[Firebase] Disabled ({exc})", flush=True)
+            _FIRESTORE_DB = None
+        return _FIRESTORE_DB
+
+
+def _firestore_load(filename: str):
+    if filename not in _SYNCED_DOCS:
+        return None
+    db = _get_firestore_db()
+    if db is None:
+        return None
+    try:
+        doc_id = filename.removesuffix(".json")
+        snap = db.collection("terminal_state").document(doc_id).get()
+        if snap.exists:
+            payload = (snap.to_dict() or {}).get("payload_json")
+            if isinstance(payload, str) and payload:
+                return json.loads(payload)
+    except Exception as exc:
+        print(f"[Firebase] Read error for {filename}: {exc}", flush=True)
+    return None
+
+
+def _firestore_save(filename: str, data) -> None:
+    if filename not in _SYNCED_DOCS:
+        return
+    db = _get_firestore_db()
+    if db is None:
+        return
+    try:
+        doc_id = filename.removesuffix(".json")
+        db.collection("terminal_state").document(doc_id).set(
+            {
+                "payload_json": json.dumps(data),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+    except Exception as exc:
+        print(f"[Firebase] Write error for {filename}: {exc}", flush=True)
 _SENT_DAILY_NEWS_DIGEST: set[str] = set()
 _SENT_PRICE_ALERTS: set[str] = set()
 CACHE_TTL_SEC = 10.0
@@ -496,18 +575,24 @@ def load_shortlist(scan_data: dict) -> list[str]:
 
 
 def _load_json_file(path: Path, default):
-    if not path.exists():
-        return default
-    raw = path.read_text(encoding="utf-8").strip()
-    if not raw:
-        return default
-    data = json.loads(raw)
-    return data if isinstance(data, type(default)) else default
+    if path.exists():
+        raw = path.read_text(encoding="utf-8").strip()
+        if raw:
+            data = json.loads(raw)
+            if isinstance(data, type(default)):
+                return data
+    remote = _firestore_load(path.name)
+    if remote is not None and isinstance(remote, type(default)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(remote, indent=2), encoding="utf-8")
+        return remote
+    return default
 
 
 def _save_json_file(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    _firestore_save(path.name, data)
 
 
 def _load_placed_limits() -> dict[str, dict]:
