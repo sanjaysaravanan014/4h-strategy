@@ -769,12 +769,23 @@ class TerminalHandler(BaseHTTPRequestHandler):
                     raise ValueError("entry_level must be 0.75 or 0.81")
                 placed_at = data.get("placed_at") or datetime.now(timezone.utc).isoformat()
                 setup = dict(setup)
+                tp_000 = float(setup.get("tp_000", 0) or 0)
+                sl_100 = float(setup.get("sl_100", 0) or 0)
+                digits = 3 if str(setup["pair"]).endswith("JPY") else 5
+                entry_price = round(tp_000 + entry_level * (sl_100 - tp_000), digits)
                 key = f"{setup['pair']}|{setup['timeframe']}"
                 record = {
                     "key": key,
                     "pair": setup["pair"],
                     "timeframe": setup["timeframe"],
+                    "direction": setup.get("direction", ""),
                     "entry_level": entry_level,
+                    "entry_price": entry_price,
+                    "sl_price": round(sl_100, digits),
+                    "tp_price": round(tp_000, digits),
+                    "lot_size": round(float(data.get("lot_size") or 0), 2),
+                    "risk_amount": float(data.get("risk_amount") or 0),
+                    "risk_currency": str(data.get("risk_currency") or "USD"),
                     "placed_at": placed_at,
                     "setup": setup,
                 }

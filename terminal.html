@@ -1320,10 +1320,17 @@
       const btn = document.getElementById("cardLimitBtn");
       if (btn) { btn.disabled = true; btn.textContent = "Placing..."; }
       try {
+        const lotText = parseFloat(document.getElementById("lotSizeVal")?.textContent || "0") || 0;
         const res = await fetch("/api/limits/place", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ setup, entry_level: state.entryLevel }),
+          body: JSON.stringify({
+            setup,
+            entry_level: state.entryLevel,
+            lot_size: lotText,
+            risk_amount: state.riskAmount,
+            risk_currency: state.riskCurrency,
+          }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
