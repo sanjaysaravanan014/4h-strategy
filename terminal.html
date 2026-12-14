@@ -1840,6 +1840,25 @@
       const octx = out.getContext("2d");
       octx.drawImage(baseCanvas, 0, 0);
       octx.drawImage(overlayCanvas, 0, 0, baseCanvas.width, baseCanvas.height);
+
+      const dpr = Math.max(1, baseCanvas.width / (chartEl.clientWidth || baseCanvas.width));
+      const last = state.bars.length ? state.bars[state.bars.length - 1] : null;
+      const p = state.precision || 5;
+      const tfLabel = state.tf.replace("m", "");
+      const ohlc = last ? `  O${last.open.toFixed(p)} H${last.high.toFixed(p)} L${last.low.toFixed(p)} C${last.close.toFixed(p)}` : "";
+      const label = `${state.pair} · ${tfLabel}${ohlc}`;
+      const isDark = state.theme === "dark";
+      octx.save();
+      octx.scale(dpr, dpr);
+      octx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      const tw = octx.measureText(label).width;
+      octx.fillStyle = isDark ? "rgba(19, 23, 34, 0.82)" : "rgba(255, 255, 255, 0.86)";
+      octx.fillRect(8, 8, tw + 14, 22);
+      octx.fillStyle = isDark ? "#e4e7ef" : "#14171f";
+      octx.textBaseline = "middle";
+      octx.fillText(label, 15, 19);
+      octx.restore();
+
       const btn = document.getElementById("screenshotBtn");
       const origHtml = btn.innerHTML;
       out.toBlob(async (blob) => {
