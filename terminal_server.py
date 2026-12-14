@@ -27,6 +27,8 @@ SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
 PLACED_LIMITS_FILE = ROOT / "data" / "placed_limits.json"
 ALERTS_FILE = ROOT / "data" / "price_alerts.json"
+FLAGGED_FILE = ROOT / "data" / "flagged_pairs.json"
+DRAWINGS_FILE = ROOT / "data" / "user_drawings.json"
 WINNERS_DIR = ROOT / "data" / "ai_winners"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
 NEWS_TTL_SEC = 3 * 24 * 3600
@@ -37,6 +39,8 @@ _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
 _LIMITS_LOCK = threading.Lock()
 _ALERTS_LOCK = threading.Lock()
+_FLAGGED_LOCK = threading.Lock()
+_DRAWINGS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _SENT_NEWS_ALERTS: set[str] = set()
 _SENT_DAILY_NEWS_DIGEST: set[str] = set()
@@ -491,34 +495,35 @@ def load_shortlist(scan_data: dict) -> list[str]:
     return seen
 
 
-def _load_placed_limits() -> dict[str, dict]:
-    if not PLACED_LIMITS_FILE.exists():
-        return {}
-    raw = PLACED_LIMITS_FILE.read_text(encoding="utf-8").strip()
+def _load_json_file(path: Path, default):
+    if not path.exists():
+        return default
+    raw = path.read_text(encoding="utf-8").strip()
     if not raw:
-        return {}
+        return default
     data = json.loads(raw)
-    return data if isinstance(data, dict) else {}
+    return data if isinstance(data, type(default)) else default
+
+
+def _save_json_file(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def _load_placed_limits() -> dict[str, dict]:
+    return _load_json_file(PLACED_LIMITS_FILE, {})
 
 
 def _save_placed_limits(limits_map: dict[str, dict]) -> None:
-    PLACED_LIMITS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PLACED_LIMITS_FILE.write_text(json.dumps(limits_map, indent=2), encoding="utf-8")
+    _save_json_file(PLACED_LIMITS_FILE, limits_map)
 
 
 def _load_alerts() -> list[dict]:
-    if not ALERTS_FILE.exists():
-        return []
-    raw = ALERTS_FILE.read_text(encoding="utf-8").strip()
-    if not raw:
-        return []
-    data = json.loads(raw)
-    return data if isinstance(data, list) else []
+    return _load_json_file(ALERTS_FILE, [])
 
 
 def _save_alerts(alerts: list[dict]) -> None:
-    ALERTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    ALERTS_FILE.write_text(json.dumps(alerts, indent=2), encoding="utf-8")
+    _save_json_file(ALERTS_FILE, alerts)
 
 
 class TerminalHandler(BaseHTTPRequestHandler):
@@ -639,6 +644,14 @@ class TerminalHandler(BaseHTTPRequestHandler):
             self._send_json({"alerts": alerts})
             return
 
+        if parsed.path == "/api/sync":
+            with _FLAGGED_LOCK:
+                flagged = _load_json_file(FLAGGED_FILE, [])
+            with _DRAWINGS_LOCK:
+                drawings = _load_json_file(DRAWINGS_FILE, {})
+            self._send_json({"flagged": flagged, "drawings": drawings})
+            return
+
         self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
@@ -750,6 +763,38 @@ class TerminalHandler(BaseHTTPRequestHandler):
                             limits_map[limit_key]["ai_rating"] = res
                             _save_placed_limits(limits_map)
                 self._send_json({"ok": True, "result": res})
+                return
+
+            if parsed.path == "/api/flagged":
+                data = self._read_json()
+                raw = data.get("flagged", [])
+                flagged = [str(k) for k in raw if isinstance(k, str) and "|" in k]
+                with _FLAGGED_LOCK:
+                    _save_json_file(FLAGGED_FILE, flagged)
+                self._send_json({"ok": True, "flagged": flagged})
+                return
+
+            if parsed.path == "/api/drawings":
+                data = self._read_json()
+                with _DRAWINGS_LOCK:
+                    drawings = _load_json_file(DRAWINGS_FILE, {})
+                    if isinstance(data.get("drawings"), dict):
+                        for k, v in data["drawings"].items():
+                            if isinstance(k, str) and isinstance(v, list):
+                                if v:
+                                    drawings[k] = v
+                                else:
+                                    drawings.pop(k, None)
+                    elif isinstance(data.get("key"), str) and isinstance(data.get("list"), list):
+                        k = data["key"]
+                        if data["list"]:
+                            drawings[k] = data["list"]
+                        else:
+                            drawings.pop(k, None)
+                    else:
+                        raise ValueError("key+list or drawings dict required")
+                    _save_json_file(DRAWINGS_FILE, drawings)
+                self._send_json({"ok": True, "drawings": drawings})
                 return
         except Exception as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)

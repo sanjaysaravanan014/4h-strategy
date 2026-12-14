@@ -983,9 +983,54 @@
 
     function chartKey() { return `${state.pair}|${state.tf}`; }
     function getUserDrawings() { return state.drawingsByKey[chartKey()] || []; }
+    function syncFlaggedToServer() {
+      fetch("/api/flagged", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ flagged: state.flagged }),
+      }).catch(() => {});
+    }
+    function syncDrawingsToServer(key, list) {
+      fetch("/api/drawings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, list }),
+      }).catch(() => {});
+    }
+    async function loadSyncedState() {
+      try {
+        const res = await fetch("/api/sync");
+        if (!res.ok) return;
+        const d = await res.json();
+        const srvFlagged = Array.isArray(d.flagged) ? d.flagged : [];
+        const srvDrawings = d.drawings && typeof d.drawings === "object" ? d.drawings : {};
+
+        if (srvFlagged.length) {
+          state.flagged = srvFlagged;
+          localStorage.setItem("fx_flagged_tf_v1", JSON.stringify(state.flagged));
+        } else if (state.flagged.length) {
+          syncFlaggedToServer();
+        }
+
+        if (Object.keys(srvDrawings).length) {
+          state.drawingsByKey = srvDrawings;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.drawingsByKey));
+        } else if (Object.keys(state.drawingsByKey).length) {
+          fetch("/api/drawings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ drawings: state.drawingsByKey }),
+          }).catch(() => {});
+        }
+        renderWatchlist();
+        drawOverlay();
+      } catch {}
+    }
     function saveUserDrawings(list) {
-      state.drawingsByKey[chartKey()] = list;
+      const k = chartKey();
+      state.drawingsByKey[k] = list;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.drawingsByKey));
+      syncDrawingsToServer(k, list);
     }
 
     function setTool(tool) {
@@ -1512,6 +1557,7 @@
       if (idx >= 0) state.flagged.splice(idx, 1);
       else state.flagged.push(key);
       localStorage.setItem("fx_flagged_tf_v1", JSON.stringify(state.flagged));
+      syncFlaggedToServer();
       renderWatchlist();
     }
 
@@ -1766,7 +1812,7 @@
     document.getElementById("magnetBtn").addEventListener("click", () => { state.magnet = !state.magnet; savePrefs(); applyVisualPrefs(); });
     document.getElementById("undoDrawBtn").addEventListener("click", () => { const list = getUserDrawings(); if (list.length) { list.pop(); saveUserDrawings(list); drawOverlay(); } });
     document.getElementById("clearDrawBtn").addEventListener("click", () => { saveUserDrawings([]); setTool("cursor"); });
-    document.getElementById("clearStarsBtn").addEventListener("click", () => { state.flagged = []; localStorage.setItem("fx_flagged_tf_v1", "[]"); renderWatchlist(); });
+    document.getElementById("clearStarsBtn").addEventListener("click", () => { state.flagged = []; localStorage.setItem("fx_flagged_tf_v1", "[]"); syncFlaggedToServer(); renderWatchlist(); });
     document.getElementById("toggleSidebarBtn").addEventListener("click", () => document.getElementById("workspace").classList.toggle("sidebar-collapsed"));
     document.getElementById("settingsBtn").addEventListener("click", () => { const p = document.getElementById("settingsPop"); p.hidden = !p.hidden; });
     document.getElementById("themeSelect").addEventListener("change", (e) => {
@@ -2298,7 +2344,7 @@
     });
 
     applyVisualPrefs();
-    Promise.all([loadPlacedLimits(), loadAlerts(), loadHighImpactNews(), runScan(false)]);
+    Promise.all([loadPlacedLimits(), loadAlerts(), loadHighImpactNews(), loadSyncedState(), runScan(false)]);
   </script>
 </body>
 </html>
