@@ -205,21 +205,35 @@
     .limit-pill-bottom {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 4px 6px 4px 12px;
-      font-size: 11.5px;
+      padding: 4px 5px 4px 12px;
+      font-size: 11px;
+      font-weight: 600;
       color: var(--muted);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
       white-space: nowrap;
+      margin-left: auto;
     }
     .limit-pill-bottom .btn-limit {
       border-radius: 999px;
-      padding: 4px 12px;
+      padding: 5px 12px;
       font-size: 11px;
-      line-height: 1.2;
+      font-weight: 700;
+      line-height: 1.1;
+      background: var(--hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .limit-pill-bottom .btn-limit:hover:not(:disabled) {
+      background: var(--border);
+    }
+    .limit-pill-bottom .btn-limit.placed {
+      background: rgba(199, 178, 120, 0.22);
+      color: #8f6d1b;
+      border-color: rgba(199, 178, 120, 0.55);
     }
     .news-pill-alert {
       position: absolute;
@@ -1478,11 +1492,8 @@
         return;
       }
       const entry = computeEntry(s);
-      const isBuy = s.direction === "Long";
       body.innerHTML = `
-        <strong style="color:var(--text)">${s.pair}</strong>
-        <span>${s.timeframe}</span>
-        <span class="pill ${isBuy ? "buy" : "sell"}">${isBuy ? "BUY" : "SELL"}</span>
+        <span style="color:var(--text)">${s.pair} ${s.timeframe}</span>
         <span>${entry.toFixed(state.precision)}</span>
         <button class="btn-limit ${isPlaced ? "placed" : ""}" id="cardLimitBtn">${isPlaced ? "Remove Limit" : "Place Limit"}</button>
       `;
