@@ -374,6 +374,109 @@
     .btn-limit.placed { background: rgba(199, 178, 120, 0.22); color: #a17d22; border-color: rgba(199, 178, 120, 0.55); }
     .btn-acc:disabled, .btn-rej:disabled, .btn-limit:disabled { opacity: 0.4; cursor: not-allowed; }
 
+    .pos-size-card {
+      padding: 10px 12px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .pos-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .pos-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .pos-fib-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(41, 98, 255, 0.1);
+      color: var(--blue);
+    }
+    .pos-gear-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 5px;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .pos-gear-btn:hover { background: var(--hover); color: var(--text); }
+    .lot-main {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 2px 0;
+    }
+    .lot-big {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.05;
+    }
+    .lot-unit {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+    .pos-boxes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .pos-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .pos-box-lbl {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .pos-box-val {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .pos-settings {
+      display: grid;
+      grid-template-columns: 1fr 78px;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+    }
+    .pos-settings[hidden] { display: none; }
+    .pos-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      outline: none;
+    }
+
     .scanner-card {
       flex: 1;
       min-height: 0;
@@ -748,6 +851,44 @@
         <div class="list-scroll" id="watchlistBody"></div>
       </section>
 
+      <!-- Middle: Auto-Lot Position Size Card -->
+      <section class="side-card pos-size-card" id="posSizeCard">
+        <div class="pos-header">
+          <span class="pos-title">POSITION SIZE <span class="pos-fib-tag" id="posFibTag">0.81</span></span>
+          <span style="display:flex;align-items:center;gap:4px">
+            <span class="pill" id="posDirPill" hidden>—</span>
+            <button class="pos-gear-btn" id="lotGearBtn" title="Risk Settings">⚙</button>
+          </span>
+        </div>
+        <div class="lot-main">
+          <span class="lot-big" id="lotSizeVal">—</span>
+          <span class="lot-unit">LOTS</span>
+        </div>
+        <div class="pos-boxes">
+          <div class="pos-box">
+            <div class="pos-box-lbl">STOP</div>
+            <div class="pos-box-val" id="posStopVal">—</div>
+          </div>
+          <div class="pos-box">
+            <div class="pos-box-lbl">RISK</div>
+            <div class="pos-box-val" id="posRiskVal">100 USD</div>
+          </div>
+        </div>
+        <div class="pos-settings" id="lotSettingsRow" hidden>
+          <input class="pos-input" id="riskAmountInput" type="number" min="1" step="any" value="100" placeholder="Risk" />
+          <select class="pos-input" id="riskCurrencySelect">
+            <option value="USD">USD</option>
+            <option value="CAD">CAD</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+            <option value="AUD">AUD</option>
+            <option value="NZD">NZD</option>
+            <option value="CHF">CHF</option>
+            <option value="JPY">JPY</option>
+          </select>
+        </div>
+      </section>
+
       <!-- Bottom: Place / Remove Limit Card -->
       <section class="side-card decision-card" id="decisionCard">
         <div id="setupCardBody">
@@ -879,6 +1020,8 @@
       autoOverlay: savedPrefs.autoOverlay !== false,
       showGrid: !!savedPrefs.showGrid,
       magnet: !!savedPrefs.magnet,
+      riskAmount: parseFloat(savedPrefs.riskAmount) || 100,
+      riskCurrency: savedPrefs.riskCurrency || "USD",
       pairs: [],
       setups: [],
       placedLimits: {},
@@ -945,6 +1088,8 @@
         autoOverlay: state.autoOverlay,
         showGrid: state.showGrid,
         magnet: state.magnet,
+        riskAmount: state.riskAmount,
+        riskCurrency: state.riskCurrency,
       }));
     }
 
@@ -1193,8 +1338,113 @@
       }
     }
 
+    const FALLBACK_USD_RATES = {
+      USD: 1, EUR: 1.08, GBP: 1.27, AUD: 0.64, NZD: 0.58,
+      CAD: 1 / 1.42, CHF: 1 / 0.89, JPY: 1 / 152,
+    };
+
+    function getLivePairPrice(symbol6) {
+      const s = (state.setups || []).find((x) => x.pair.replace("/", "") === symbol6 && x.last_price);
+      if (s) return s.last_price;
+      if (state.pair.replace("/", "") === symbol6 && state.bars.length) {
+        return state.bars[state.bars.length - 1].close;
+      }
+      return null;
+    }
+
+    function getFxRate(fromCcy, toCcy) {
+      if (fromCcy === toCcy) return 1;
+      const direct = getLivePairPrice(`${fromCcy}${toCcy}`);
+      if (direct) return direct;
+      const inverse = getLivePairPrice(`${toCcy}${fromCcy}`);
+      if (inverse) return 1 / inverse;
+      const toUsd = (ccy) => {
+        if (ccy === "USD") return 1;
+        const p1 = getLivePairPrice(`${ccy}USD`);
+        if (p1) return p1;
+        const p2 = getLivePairPrice(`USD${ccy}`);
+        if (p2) return 1 / p2;
+        return FALLBACK_USD_RATES[ccy] || 1;
+      };
+      return toUsd(fromCcy) / toUsd(toCcy);
+    }
+
+    function updatePositionSizeCard() {
+      const fibTag = document.getElementById("posFibTag");
+      const dirPill = document.getElementById("posDirPill");
+      const lotEl = document.getElementById("lotSizeVal");
+      const stopEl = document.getElementById("posStopVal");
+      const riskEl = document.getElementById("posRiskVal");
+      const amtInput = document.getElementById("riskAmountInput");
+      const ccySelect = document.getElementById("riskCurrencySelect");
+      if (!lotEl) return;
+
+      fibTag.textContent = state.entryLevel.toFixed(2);
+      riskEl.textContent = `${state.riskAmount} ${state.riskCurrency}`;
+      if (amtInput && document.activeElement !== amtInput) amtInput.value = state.riskAmount;
+      if (ccySelect) ccySelect.value = state.riskCurrency;
+
+      const s = state.activeSetup;
+      let pair = state.pair;
+      let entry = null;
+      let sl = null;
+      let isBuy = null;
+
+      if (s) {
+        pair = s.pair;
+        entry = computeEntry(s);
+        sl = s.sl_100;
+        isBuy = s.direction === "Long";
+      } else {
+        const posDraw = getUserDrawings().slice().reverse().find((d) => d.type === "long" || d.type === "short");
+        if (posDraw) {
+          entry = posDraw.entry ?? posDraw.p1?.price;
+          sl = posDraw.sl ?? posDraw.p2?.price;
+          isBuy = posDraw.type === "long";
+        }
+      }
+
+      if (entry == null || sl == null || Math.abs(entry - sl) <= 0) {
+        lotEl.textContent = "—";
+        stopEl.textContent = "—";
+        dirPill.hidden = true;
+        return;
+      }
+
+      const unit = pipUnit(pair);
+      const stopPips = Math.abs(entry - sl) / unit;
+      const quote = pair.replace("/", "").slice(3, 6);
+      const pipValPerLot = 100000 * unit * getFxRate(quote, state.riskCurrency);
+      const lots = stopPips > 0 && pipValPerLot > 0 ? state.riskAmount / (stopPips * pipValPerLot) : 0;
+
+      lotEl.textContent = lots.toFixed(2);
+      stopEl.textContent = `${stopPips.toFixed(1)} pips`;
+      dirPill.hidden = false;
+      dirPill.className = `pill ${isBuy ? "buy" : "sell"}`;
+      dirPill.textContent = isBuy ? "BUY" : "SELL";
+    }
+
+    document.getElementById("lotGearBtn").onclick = () => {
+      const row = document.getElementById("lotSettingsRow");
+      row.hidden = !row.hidden;
+    };
+    document.getElementById("riskAmountInput").oninput = (e) => {
+      const v = parseFloat(e.target.value);
+      if (v > 0) {
+        state.riskAmount = v;
+        savePrefs();
+        updatePositionSizeCard();
+      }
+    };
+    document.getElementById("riskCurrencySelect").onchange = (e) => {
+      state.riskCurrency = e.target.value;
+      savePrefs();
+      updatePositionSizeCard();
+    };
+
     function updateScorecard() {
       updateAiScoreButton();
+      updatePositionSizeCard();
       const body = document.getElementById("setupCardBody");
       const s = state.activeSetup;
       const limitMapKey = `${state.pair}|${state.tf}`;
