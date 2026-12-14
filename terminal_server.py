@@ -385,13 +385,23 @@ def _rate_chart_with_gemini(image_b64: str, setup: dict | None, pair: str, tf: s
     )
 
     parts: list[dict] = [{"text": prompt}]
-    if ref_file.exists():
-        ref_b64 = base64.b64encode(ref_file.read_bytes()).decode("ascii")
-        parts.append({"inline_data": {"mime_type": "image/png", "data": ref_b64}})
-
-    clean_b64 = image_b64.split(",", 1)[-1]
-    mime = "image/jpeg" if "image/jpeg" in image_b64[:40] else "image/png"
-    parts.append({"inline_data": {"mime_type": mime, "data": clean_b64}})
+    if image_b64:
+        if ref_file.exists():
+            ref_b64 = base64.b64encode(ref_file.read_bytes()).decode("ascii")
+            parts.append({"inline_data": {"mime_type": "image/png", "data": ref_b64}})
+        clean_b64 = image_b64.split(",", 1)[-1]
+        mime = "image/jpeg" if "image/jpeg" in image_b64[:40] else "image/png"
+        parts.append({"inline_data": {"mime_type": mime, "data": clean_b64}})
+    elif setup:
+        tp = float(setup.get("tp_000", 0) or 0)
+        sl = float(setup.get("sl_100", 0) or 0)
+        lp = float(setup.get("last_price", 0) or 0)
+        ratio = ((lp - tp) / (sl - tp)) if sl != tp else 0.0
+        parts[0]["text"] += (
+            f"\nNo screenshot attached (background shortlist scan). Numeric metrics: "
+            f"Last Price={lp}, TP(0.0)={tp}, SL(1.0)={sl}, Fib Ratio={ratio:.2f}, "
+            f"Status={setup.get('status', '')}."
+        )
 
     payload = json.dumps({
         "contents": [{"parts": parts}],
@@ -828,8 +838,9 @@ class TerminalHandler(BaseHTTPRequestHandler):
             if parsed.path == "/api/ai/rate":
                 data = self._read_json()
                 img = str(data.get("image_b64") or "")
-                if not img:
-                    raise ValueError("image_b64 is required")
+                setup = data.get("setup")
+                if not img and not setup:
+                    raise ValueError("image_b64 or setup is required")
                 pair = str(data.get("pair") or "")
                 tf = str(data.get("tf") or "")
                 res = _rate_chart_with_gemini(

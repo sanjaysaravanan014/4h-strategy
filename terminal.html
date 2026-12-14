@@ -1827,11 +1827,23 @@
       renderWatchlist();
     }
 
+    function fibRatio(s) {
+      if (!s || s.sl_100 === s.tp_000) return 0;
+      return (s.last_price - s.tp_000) / (s.sl_100 - s.tp_000);
+    }
+
     function renderRowHtml({ pair, setup, targetTf }) {
       const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
       const fKey = `${pair}|${rowTf}`;
       const isFlagged = state.flagged.includes(fKey);
       const selected = pair === state.pair && rowTf === state.tf;
+      const ratio = setup ? fibRatio(setup) : 0;
+      const isAbove05 = setup && ratio >= 0.5 && ratio < 1.0;
+      const aiR = state.aiRatings[fKey] || state.placedLimits[fKey]?.ai_rating;
+      const aiBadge = aiR && aiR.score != null
+        ? `<span class="pill" style="font-size:9px;padding:1px 5px;background:${aiR.score >= 7 ? "rgba(11,135,91,0.14)" : aiR.score >= 5 ? "rgba(199,178,120,0.22)" : "rgba(217,45,32,0.14)"};color:${aiR.score >= 7 ? "var(--green)" : aiR.score >= 5 ? "#9c7516" : "var(--red)"}">${aiR.score}/10</span>`
+        : "";
+      const fibBadge = isAbove05 ? `<span class="pill" style="font-size:9px;padding:1px 4px;background:rgba(41,98,255,0.12);color:var(--blue)">≥0.5</span>` : "";
       const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : `<span class="pill tf" style="opacity:0.4">—</span>`);
       const flagSvg = isFlagged
         ? `<svg width="13" height="11" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 2h19l-5 8 5 8H2V2z"/></svg>`
@@ -1843,7 +1855,7 @@
             <strong>${pair.replace("/", "")}</strong>
           </div>
           <div class="wl-right">
-            ${tfPill}
+            ${aiBadge}${fibBadge}${tfPill}
           </div>
         </div>
       `;
@@ -1876,6 +1888,20 @@
       if (q) rows = rows.filter((r) => r.pair.includes(q));
 
       const byAlpha = (a, b) => a.pair.localeCompare(b.pair) || String(a.targetTf || a.setup?.timeframe || "").localeCompare(String(b.targetTf || b.setup?.timeframe || ""));
+      const setupPrioritySort = (a, b) => {
+        const sa = a.setup, sb = b.setup;
+        if (!sa && !sb) return byAlpha(a, b);
+        if (!sa) return 1;
+        if (!sb) return -1;
+        const ra = fibRatio(sa), rb = fibRatio(sb);
+        const aAbove = ra >= 0.5 && ra < 1.0 ? 0 : 1;
+        const bAbove = rb >= 0.5 && rb < 1.0 ? 0 : 1;
+        if (aAbove !== bAbove) return aAbove - bAbove;
+        const da = Math.abs(computeEntry(sa) - sa.last_price) / pipUnit(sa.pair);
+        const db = Math.abs(computeEntry(sb) - sb.last_price) / pipUnit(sb.pair);
+        if (Math.abs(da - db) > 0.05) return da - db;
+        return byAlpha(a, b);
+      };
 
       let placedRows = Object.values(state.placedLimits).map((item) => {
         const s = limitSetup(item);
@@ -1884,14 +1910,14 @@
         return { pair, setup: s, targetTf: tf };
       }).filter((r) => r.pair && r.targetTf);
       if (q) placedRows = placedRows.filter((r) => r.pair.includes(q));
-      placedRows.sort(byAlpha);
+      placedRows.sort(setupPrioritySort);
 
       const rowFlagKey = (r) => `${r.pair}|${r.targetTf || (r.setup ? r.setup.timeframe : state.tf)}`;
       const placedKeys = new Set(placedRows.map((r) => `${r.pair}|${r.targetTf}`));
       const dedupedRows = rows.filter((r) => !placedKeys.has(rowFlagKey(r)));
 
-      const flaggedRows = dedupedRows.filter((r) => state.flagged.includes(rowFlagKey(r))).sort(byAlpha);
-      const otherRows = dedupedRows.filter((r) => !state.flagged.includes(rowFlagKey(r))).sort(byAlpha);
+      const flaggedRows = dedupedRows.filter((r) => state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
+      const otherRows = dedupedRows.filter((r) => !state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
       state.visibleRows = state.tab === "starred"
         ? [...placedRows, ...dedupedRows.slice().sort(byAlpha)]
         : [...placedRows, ...flaggedRows, ...otherRows];
@@ -1950,8 +1976,9 @@
         const dt = data.generated_utc ? new Date(data.generated_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "now";
         document.getElementById("scanMeta").textContent = `${state.setups.length} • ${dt}`;
         renderWatchlist();
-        const first = bestSetup(state.pair) || state.setups[0];
+        const first = bestSetup(state.pair) || (state.visibleRows[0]?.setup) || state.setups[0];
         await loadChart(first ? first.pair : "EUR/USD", first ? first.timeframe : "30m", true);
+        autoRateAbove05Setups();
       } finally {
         btn.disabled = false;
         btn.textContent = "Scan";
@@ -2547,8 +2574,8 @@
       document.getElementById("aiModal").hidden = false;
     }
 
-    async function requestAiRating({ pair, tf, setup, saveToLimit = false }) {
-      const image_b64 = captureChartImageB64();
+    async function requestAiRating({ pair, tf, setup, saveToLimit = false, skipScreenshot = false }) {
+      const image_b64 = skipScreenshot ? "" : captureChartImageB64();
       const newsSoon = !document.getElementById("newsTopAlert").hidden;
       const key = `${pair}|${tf}`;
       const res = await fetch("/api/ai/rate", {
@@ -2571,7 +2598,43 @@
       state.aiRatings[key] = r;
       if (state.placedLimits[key]) state.placedLimits[key].ai_rating = r;
       updateAiScoreButton();
+      renderWatchlist();
       return r;
+    }
+
+    let _batchAiRunning = false;
+    async function autoRateAbove05Setups() {
+      if (_batchAiRunning) return;
+      _batchAiRunning = true;
+      try {
+        const targets = (state.setups || [])
+          .filter((s) => {
+            const r = fibRatio(s);
+            const k = `${s.pair}|${s.timeframe}`;
+            return r >= 0.5 && r < 1.0 && !getRatingForKey(k);
+          })
+          .sort((a, b) => (Math.abs(computeEntry(a) - a.last_price) / pipUnit(a.pair)) - (Math.abs(computeEntry(b) - b.last_price) / pipUnit(b.pair)));
+
+        for (const s of targets) {
+          const k = `${s.pair}|${s.timeframe}`;
+          if (getRatingForKey(k)) continue;
+          const isCurrent = s.pair === state.pair && s.timeframe === state.tf;
+          state.aiRatingBusyKey = k;
+          updateAiScoreButton();
+          try {
+            await requestAiRating({ pair: s.pair, tf: s.timeframe, setup: s, saveToLimit: false, skipScreenshot: !isCurrent });
+          } catch (err) {
+            console.warn("Batch AI rating stopped:", err);
+            if (String(err.message || "").includes("GEMINI_API_KEY")) break;
+          } finally {
+            if (state.aiRatingBusyKey === k) state.aiRatingBusyKey = null;
+            updateAiScoreButton();
+          }
+          await new Promise((res) => setTimeout(res, 1500));
+        }
+      } finally {
+        _batchAiRunning = false;
+      }
     }
 
     async function autoRatePlacedLimit(setup) {
