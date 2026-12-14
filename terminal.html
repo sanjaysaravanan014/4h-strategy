@@ -1932,11 +1932,18 @@
       const placedKeys = new Set(placedRows.map((r) => `${r.pair}|${r.targetTf}`));
       const dedupedRows = rows.filter((r) => !placedKeys.has(rowFlagKey(r)));
 
-      const flaggedRows = dedupedRows.filter((r) => state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
-      const otherRows = dedupedRows.filter((r) => !state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
+      const priorityRows = state.tab === "scanned"
+        ? dedupedRows.filter((r) => isInEntryHalf(r.setup)).sort(setupPrioritySort)
+        : [];
+      const priorityKeys = new Set(priorityRows.map(rowFlagKey));
+      const nonPriorityRows = dedupedRows.filter((r) => !priorityKeys.has(rowFlagKey(r)));
+      const flaggedRows = nonPriorityRows.filter((r) => state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
+      const otherRows = nonPriorityRows.filter((r) => !state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
       state.visibleRows = state.tab === "starred"
         ? [...placedRows, ...dedupedRows.slice().sort(byAlpha)]
-        : [...placedRows, ...flaggedRows, ...otherRows];
+        : state.tab === "scanned"
+          ? [...placedRows, ...priorityRows, ...flaggedRows, ...otherRows]
+          : [...placedRows, ...flaggedRows, ...otherRows];
 
       const body = document.getElementById("watchlistBody");
       if (state.tab === "scanned") {
@@ -1944,10 +1951,13 @@
         if (placedRows.length) {
           html += `<div class="wl-sec-head">Placed Limits · ${placedRows.length}</div>` + placedRows.map(renderRowHtml).join("");
         }
+        if (priorityRows.length) {
+          html += `<div class="wl-sec-head">Priority (0.5+) · ${priorityRows.length}</div>` + priorityRows.map(renderRowHtml).join("");
+        }
         if (flaggedRows.length) {
           html += `<div class="wl-sec-head">Flagged · ${flaggedRows.length}</div>` + flaggedRows.map(renderRowHtml).join("");
         }
-        html += `<div class="wl-sec-head">Scanned · ${otherRows.length}</div>` + (otherRows.length ? otherRows.map(renderRowHtml).join("") : `<div style="padding:10px 6px;font-size:11.5px;color:var(--muted)">No unflagged setups.</div>`);
+        html += `<div class="wl-sec-head">Scanned · ${otherRows.length}</div>` + (otherRows.length ? otherRows.map(renderRowHtml).join("") : `<div style="padding:10px 6px;font-size:11.5px;color:var(--muted)">No other setups.</div>`);
         body.innerHTML = html;
       } else if (state.tab === "all") {
         let html = "";
