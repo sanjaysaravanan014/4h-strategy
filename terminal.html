@@ -1841,18 +1841,26 @@
       return (s.last_price - s.tp_000) / (s.sl_100 - s.tp_000);
     }
 
+    function isInEntryHalf(s) {
+      if (!s) return false;
+      const mid05 = s.tp_000 + 0.5 * (s.sl_100 - s.tp_000);
+      if (s.direction === "Long") {
+        return s.last_price <= mid05 && s.last_price > s.sl_100;
+      }
+      return s.last_price >= mid05 && s.last_price < s.sl_100;
+    }
+
     function renderRowHtml({ pair, setup, targetTf }) {
       const rowTf = targetTf || (setup ? setup.timeframe : state.tf);
       const fKey = `${pair}|${rowTf}`;
       const isFlagged = state.flagged.includes(fKey);
       const selected = pair === state.pair && rowTf === state.tf;
-      const ratio = setup ? fibRatio(setup) : 0;
-      const isAbove05 = setup && ratio >= 0.5 && ratio < 1.0;
+      const inZone = setup ? isInEntryHalf(setup) : false;
       const aiR = state.aiRatings[fKey] || state.placedLimits[fKey]?.ai_rating;
       const aiBadge = aiR && aiR.score != null
         ? `<span class="pill" style="font-size:9px;padding:1px 5px;background:${aiR.score >= 7 ? "rgba(11,135,91,0.14)" : aiR.score >= 5 ? "rgba(199,178,120,0.22)" : "rgba(217,45,32,0.14)"};color:${aiR.score >= 7 ? "var(--green)" : aiR.score >= 5 ? "#9c7516" : "var(--red)"}">${aiR.score}/10</span>`
         : "";
-      const fibBadge = isAbove05 ? `<span class="pill" style="font-size:9px;padding:1px 4px;background:rgba(41,98,255,0.12);color:var(--blue)">≥0.5</span>` : "";
+      const fibBadge = inZone ? `<span class="pill" style="font-size:9px;padding:1px 4px;background:rgba(41,98,255,0.12);color:var(--blue)">${setup.direction === "Long" ? "<0.5" : ">0.5"}</span>` : "";
       const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : `<span class="pill tf" style="opacity:0.4">—</span>`);
       const flagSvg = isFlagged
         ? `<svg width="13" height="11" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 2h19l-5 8 5 8H2V2z"/></svg>`
@@ -1902,9 +1910,8 @@
         if (!sa && !sb) return byAlpha(a, b);
         if (!sa) return 1;
         if (!sb) return -1;
-        const ra = fibRatio(sa), rb = fibRatio(sb);
-        const aAbove = ra >= 0.5 && ra < 1.0 ? 0 : 1;
-        const bAbove = rb >= 0.5 && rb < 1.0 ? 0 : 1;
+        const aAbove = isInEntryHalf(sa) ? 0 : 1;
+        const bAbove = isInEntryHalf(sb) ? 0 : 1;
         if (aAbove !== bAbove) return aAbove - bAbove;
         const da = Math.abs(computeEntry(sa) - sa.last_price) / pipUnit(sa.pair);
         const db = Math.abs(computeEntry(sb) - sb.last_price) / pipUnit(sb.pair);
@@ -2618,9 +2625,8 @@
       try {
         const targets = (state.setups || [])
           .filter((s) => {
-            const r = fibRatio(s);
             const k = `${s.pair}|${s.timeframe}`;
-            return r >= 0.5 && r < 1.0 && !getRatingForKey(k);
+            return isInEntryHalf(s) && !getRatingForKey(k);
           })
           .sort((a, b) => (Math.abs(computeEntry(a) - a.last_price) / pipUnit(a.pair)) - (Math.abs(computeEntry(b) - b.last_price) / pipUnit(b.pair)));
 
