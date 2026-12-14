@@ -92,6 +92,12 @@ def connect_account(acc: dict) -> bool:
     if not mt5.initialize(**kwargs):
         print(f"[MT5] initialize() failed for {acc.get('name')}: {mt5.last_error()}")
         return False
+    if acc.get("use_active_terminal"):
+        info = mt5.account_info()
+        if info and (not acc.get("login") or int(info.login) == int(acc["login"])):
+            return True
+        print(f"[MT5] Active terminal login mismatch (expected {acc.get('login')}, got {info.login if info else 'None'})")
+        return False
     login = int(acc["login"])
     ok = mt5.login(login=login, password=str(acc["password"]), server=str(acc["server"]))
     if not ok:
