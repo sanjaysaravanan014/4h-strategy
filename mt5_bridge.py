@@ -127,7 +127,18 @@ def place_limit_order(acc: dict, limit: dict) -> int | None:
     tp_price = round(tp_000, digits)
 
     fixed_lot = float(acc.get("fixed_lot") or 0)
-    base_lot = float(limit.get("lot_size") or 0.01)
+    base_lot = float(limit.get("lot_size") or 0)
+    if base_lot <= 0 and fixed_lot <= 0 and info:
+        risk_amt = float(acc.get("risk_amount") or limit.get("risk_amount") or 50.0)
+        tick_val = info.trade_tick_value or 0.0
+        tick_size = info.trade_tick_size or info.point or 0.0
+        sl_dist = abs(entry_price - sl_price)
+        if risk_amt > 0 and tick_val > 0 and tick_size > 0 and sl_dist > 0:
+            loss_per_lot = (sl_dist / tick_size) * tick_val
+            if loss_per_lot > 0:
+                base_lot = risk_amt / loss_per_lot
+    if base_lot <= 0:
+        base_lot = 0.01
     mult = float(acc.get("lot_multiplier") or 1.0)
     volume = normalize_volume(symbol, fixed_lot if fixed_lot > 0 else base_lot * mult)
 

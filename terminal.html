@@ -1320,14 +1320,14 @@
       const btn = document.getElementById("cardLimitBtn");
       if (btn) { btn.disabled = true; btn.textContent = "Placing..."; }
       try {
-        const lotText = parseFloat(document.getElementById("lotSizeVal")?.textContent || "0") || 0;
+        const computedLot = computeLotForSetup(setup);
         const res = await fetch("/api/limits/place", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             setup,
             entry_level: state.entryLevel,
-            lot_size: lotText,
+            lot_size: computedLot || 0,
             risk_amount: state.riskAmount,
             risk_currency: state.riskCurrency,
           }),
@@ -1407,6 +1407,19 @@
         return FALLBACK_USD_RATES[ccy] || 1;
       };
       return toUsd(fromCcy) / toUsd(toCcy);
+    }
+
+    function computeLotForSetup(s) {
+      if (!s || !s.pair) return 0;
+      const entry = computeEntry(s);
+      const sl = s.sl_100;
+      if (entry == null || sl == null || Math.abs(entry - sl) <= 0) return 0;
+      const unit = pipUnit(s.pair);
+      const stopPips = Math.abs(entry - sl) / unit;
+      const quote = s.pair.replace("/", "").slice(3, 6);
+      const pipValPerLot = 100000 * unit * getFxRate(quote, state.riskCurrency);
+      const lots = stopPips > 0 && pipValPerLot > 0 ? state.riskAmount / (stopPips * pipValPerLot) : 0;
+      return Number(lots.toFixed(2));
     }
 
     function updatePositionSizeCard() {
