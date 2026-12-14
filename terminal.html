@@ -202,6 +202,25 @@
       font-size: 11px;
       font-weight: 700;
     }
+    .limit-pill-bottom {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 6px 4px 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+      white-space: nowrap;
+    }
+    .limit-pill-bottom .btn-limit {
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      line-height: 1.2;
+    }
     .news-pill-alert {
       position: absolute;
       top: 10px;
@@ -888,16 +907,6 @@
           </select>
         </div>
       </section>
-
-      <!-- Bottom: Place / Remove Limit Card -->
-      <section class="side-card decision-card" id="decisionCard">
-        <div id="setupCardBody">
-          <div class="decision-meta"><span>No active setup</span><span>—</span></div>
-          <div class="decision-row" style="margin-top:8px;grid-template-columns:1fr">
-            <button class="btn-limit" disabled>Place Limit</button>
-          </div>
-        </div>
-      </section>
     </aside>
   </main>
 
@@ -917,6 +926,10 @@
       <button class="fav-btn" id="magnetBtn" title="Magnet (OHLC Snap)"><svg viewBox="0 0 24 24"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M6 8h3M15 8h3"/></svg></button>
       <button class="fav-btn" id="undoDrawBtn" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
       <button class="fav-btn" id="clearDrawBtn" title="Clear Drawings"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+    </div>
+    <div class="limit-pill-bottom" id="setupCardBody">
+      <span>No active setup</span>
+      <button class="btn-limit" disabled>Place Limit</button>
     </div>
     <div class="news-pill-bottom" id="newsBottomPill" hidden>
       <span class="news-dot"></span>
@@ -1452,12 +1465,10 @@
       const isPlaced = !!placed;
       if (!s) {
         body.innerHTML = `
-          <div class="decision-meta"><span>${isPlaced ? `Placed limit on ${state.pair} ${state.tf}` : `No active setup on ${state.pair} ${state.tf}`}</span></div>
-          <div class="decision-row" style="margin-top:8px;grid-template-columns:1fr">
-            ${isPlaced
-              ? `<button class="btn-limit placed" id="cardLimitBtn">Remove Limit</button>`
-              : `<button class="btn-limit" disabled>Place Limit</button>`}
-          </div>
+          <span>${isPlaced ? `Placed ${state.pair} ${state.tf}` : `No setup`}</span>
+          ${isPlaced
+            ? `<button class="btn-limit placed" id="cardLimitBtn">Remove Limit</button>`
+            : `<button class="btn-limit" disabled>Place Limit</button>`}
         `;
         if (isPlaced) {
           document.getElementById("cardLimitBtn").onclick = () => removeLimit(limitMapKey);
@@ -1469,17 +1480,11 @@
       const entry = computeEntry(s);
       const isBuy = s.direction === "Long";
       body.innerHTML = `
-        <div class="decision-meta">
-          <span style="display:flex;align-items:center;gap:6px">
-            <strong style="color:var(--text)">${s.pair}</strong>
-            <span>${s.timeframe}</span>
-            <span class="pill ${isBuy ? "buy" : "sell"}">${isBuy ? "BUY" : "SELL"}</span>
-          </span>
-          <span>${entry.toFixed(state.precision)}</span>
-        </div>
-        <div class="decision-row" style="margin-top:8px;grid-template-columns:1fr">
-          <button class="btn-limit ${isPlaced ? "placed" : ""}" id="cardLimitBtn">${isPlaced ? "Remove Limit" : "Place Limit"}</button>
-        </div>
+        <strong style="color:var(--text)">${s.pair}</strong>
+        <span>${s.timeframe}</span>
+        <span class="pill ${isBuy ? "buy" : "sell"}">${isBuy ? "BUY" : "SELL"}</span>
+        <span>${entry.toFixed(state.precision)}</span>
+        <button class="btn-limit ${isPlaced ? "placed" : ""}" id="cardLimitBtn">${isPlaced ? "Remove Limit" : "Place Limit"}</button>
       `;
       document.getElementById("cardLimitBtn").onclick = () => isPlaced ? removeLimit(limitMapKey) : placeLimit(s);
       const mobLbl = document.getElementById("mobLimitLabel");
