@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FX Terminal — Charts &amp; Scanner</title>
-  <link rel="icon" type="image/png" href="/logo.png?v=2" />
-  <link rel="apple-touch-icon" href="/logo.png?v=2" />
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -179,29 +177,6 @@
       gap: 8px;
       flex-shrink: 0;
     }
-    .news-pill-bottom {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: var(--surface);
-      border: 1px solid #d5dbd8;
-      border-radius: 999px;
-      padding: 4px 8px 4px 10px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-      white-space: nowrap;
-    }
-    .news-dot { width: 8px; height: 8px; border-radius: 50%; background: #b91c1c; flex-shrink: 0; }
-    .news-time-soft {
-      background: #fee2e2;
-      color: #b91c1c;
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 700;
-    }
     .limit-pill-bottom {
       display: inline-flex;
       align-items: center;
@@ -239,33 +214,6 @@
       background: rgba(199, 178, 120, 0.22);
       color: #8f6d1b;
       border-color: rgba(199, 178, 120, 0.55);
-    }
-    .news-pill-alert {
-      position: absolute;
-      top: 10px;
-      left: 12px;
-      z-index: 14;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: #fef2f2;
-      border: 1px solid #fca5a5;
-      border-radius: 999px;
-      padding: 4px 8px 4px 10px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: #b91c1c;
-      box-shadow: 0 2px 8px rgba(185, 28, 28, 0.12);
-      pointer-events: none;
-      white-space: nowrap;
-    }
-    .news-time-solid {
-      background: #b91c1c;
-      color: #ffffff;
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 700;
     }
     .agg-popup {
       position: absolute;
@@ -799,24 +747,16 @@
       <span class="pair-chip" id="activePairLabel">EUR/USD</span>
       <div class="mob-pair-wheel" id="mobPairWheel" aria-label="Scroll to change pair"></div>
       <div class="tf-pills" role="group" aria-label="Timeframe">
-        <button class="seg-btn active" data-tf="30m">30m</button>
-        <button class="seg-btn" data-tf="1h">1h</button>
-        <button class="seg-btn" data-tf="2h">2h</button>
+        <button class="seg-btn active" data-tf="1h">1h</button>
         <button class="seg-btn" data-tf="4h">4h</button>
       </div>
       <div class="tf-pills" role="group" aria-label="Entry Level">
-        <button class="seg-btn" data-entry="0.75">0.75</button>
-        <button class="seg-btn active" data-entry="0.81">0.81</button>
+        <button class="seg-btn active" data-entry="0.75">0.75</button>
       </div>
     </div>
     <div class="h-right">
       <button class="pill-btn solid" id="scanBtn">Scan</button>
-      <button class="pill-btn" id="aiRateBtn" title="AI Setup Rating (On-Demand)">✨ AI Rate</button>
-      <button class="pill-btn" id="aiScoreBtn" hidden title="Click to view AI Rating &amp; Reason"></button>
       <button class="pill-btn" id="fitBtn">Reset</button>
-      <button class="pill-btn" id="alertBtn" title="Add Price Alert" aria-label="Add Price Alert">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      </button>
       <button class="pill-btn" id="newsModalBtn" title="Next Week High-Impact News" aria-label="High-Impact News">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15" r="1.8" fill="#ef4444" stroke="none"/></svg>
       </button>
@@ -841,7 +781,7 @@
     <div class="set-row"><span>Bullish Candle</span><input type="color" id="bullColor" value="#2962ff" /></div>
     <div class="set-row"><span>Bearish Candle</span><input type="color" id="bearColor" value="#000000" /></div>
     <div class="set-row"><span>Fib Lines (0 / 1)</span><input type="color" id="fibColor" value="#8c919e" /></div>
-    <div class="set-row"><span>Fib Entry (0.75/0.81)</span><input type="color" id="fibEntryColor" value="#c7b278" /></div>
+    <div class="set-row"><span>Fib Entry (0.75)</span><input type="color" id="fibEntryColor" value="#c7b278" /></div>
     <div class="set-row"><span>Position TP Zone</span><input type="color" id="posTpColor" value="#9aa3b2" /></div>
     <div class="set-row"><span>Position SL Zone</span><input type="color" id="posSlColor" value="#2962ff" /></div>
     <div class="set-row"><label for="autoOverlayChk">Strategy Markings</label><input type="checkbox" id="autoOverlayChk" checked /></div>
@@ -850,11 +790,6 @@
 
   <main class="workspace" id="workspace">
     <section class="chart-card" id="chartWrap">
-      <div class="news-pill-alert" id="newsTopAlert" hidden>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span>High Impact News</span>
-        <span class="news-time-solid" id="newsTopTime"></span>
-      </div>
       <div class="agg-popup" id="aggressiveAlert" hidden>
         <span>⚠️ Aggressive Move: Single candle pushed from 0.5 to 0.75</span>
         <button class="agg-close" id="aggCloseBtn" title="Dismiss">×</button>
@@ -893,7 +828,7 @@
       <!-- Middle: Auto-Lot Position Size Card -->
       <section class="side-card pos-size-card" id="posSizeCard">
         <div class="pos-header">
-          <span class="pos-title">POSITION SIZE <span class="pos-fib-tag" id="posFibTag">0.81</span></span>
+          <span class="pos-title">POSITION SIZE <span class="pos-fib-tag" id="posFibTag">0.75</span></span>
           <span style="display:flex;align-items:center;gap:4px">
             <span class="pill" id="posDirPill" hidden>—</span>
             <button class="pos-gear-btn" id="lotGearBtn" title="Risk Settings">⚙</button>
@@ -947,36 +882,7 @@
       <button class="fav-btn" id="undoDrawBtn" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
       <button class="fav-btn" id="clearDrawBtn" title="Clear Drawings"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
     </div>
-    <div class="limit-pill-bottom" id="setupCardBody">
-      <span>No active setup</span>
-      <button class="btn-limit" disabled>Place Limit</button>
-    </div>
-    <div class="news-pill-bottom" id="newsBottomPill" hidden>
-      <span class="news-dot"></span>
-      <span>High Impact News</span>
-      <span class="news-time-soft" id="newsBottomTime"></span>
-    </div>
   </footer>
-
-  <div class="modal-backdrop" id="alertModal" hidden>
-    <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="font-size:14px" id="alertModalTitle">Add Alert</strong>
-        <button class="pill-btn" id="alertCloseBtn" style="padding:2px 8px">×</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <input class="search-box" id="alertPriceInput" type="number" step="any" placeholder="Target price..." />
-        <select class="search-box" id="alertCondSelect">
-          <option value="auto">Auto (Crossing)</option>
-          <option value="above">Crossing Up (≥)</option>
-          <option value="below">Crossing Down (≤)</option>
-        </select>
-      </div>
-      <input class="search-box" id="alertNoteInput" type="text" placeholder="Optional note (e.g. 0.81 entry)..." />
-      <button class="pill-btn solid" id="alertSaveBtn" style="justify-content:center;padding:8px">Create Alert (Telegram)</button>
-      <div id="alertList" style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border);padding-top:8px"></div>
-    </div>
-  </div>
 
   <div class="ctx-menu" id="chartCtxMenu" hidden></div>
 
@@ -987,23 +893,6 @@
         <button class="pill-btn" id="newsCloseBtn" style="padding:2px 8px">×</button>
       </div>
       <div id="newsModalBody" style="max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12px"></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="aiModal" hidden>
-    <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="font-size:14px" id="aiModalTitle">✨ AI Setup Grader</strong>
-        <button class="pill-btn" id="aiCloseBtn" style="padding:2px 8px">×</button>
-      </div>
-      <div id="aiConfirmPane" style="display:flex;flex-direction:column;gap:10px">
-        <div id="aiConfirmText" style="font-size:12.5px;color:var(--muted)"></div>
-        <div style="display:flex;justify-content:flex-end;gap:8px">
-          <button class="pill-btn" id="aiCancelBtn">Cancel</button>
-          <button class="pill-btn solid" id="aiRunBtn">Confirm &amp; Rate</button>
-        </div>
-      </div>
-      <div id="aiResultPane" hidden style="display:flex;flex-direction:column;gap:8px;font-size:12.5px"></div>
     </div>
   </div>
 
@@ -1019,10 +908,6 @@
     <button class="mob-nav-btn" id="mobToolsBtn">
       <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       <span>Tools</span>
-    </button>
-    <button class="mob-nav-btn" id="mobLimitBtn">
-      <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-      <span id="mobLimitLabel">Limit</span>
     </button>
   </nav>
 
@@ -1040,8 +925,8 @@
 
     const state = {
       pair: "EUR/USD",
-      tf: "30m",
-      entryLevel: savedPrefs.entryLevel || 0.81,
+      tf: "1h",
+      entryLevel: 0.75,
       tab: "scanned",
       theme: savedPrefs.theme || "emerald",
       bullColor: savedPrefs.bullColor || "#2962ff",
@@ -1058,9 +943,6 @@
       pairs: [],
       setups: [],
       placedLimits: {},
-      aiRatings: {},
-      aiRatingBusyKey: null,
-      alerts: [],
       newsEvents: [],
       dismissedAgg: new Set(),
       starred: [],
@@ -1347,7 +1229,6 @@
         renderWatchlist();
         updateScorecard();
         requestAnimationFrame(drawOverlay);
-        autoRatePlacedLimit(setup);
       } catch (err) {
         if (btn) { btn.disabled = false; btn.textContent = "Place Limit"; }
         alert("Failed to place limit: " + err.message);
@@ -1420,6 +1301,10 @@
       const pipValPerLot = 100000 * unit * getFxRate(quote, state.riskCurrency);
       const lots = stopPips > 0 && pipValPerLot > 0 ? state.riskAmount / (stopPips * pipValPerLot) : 0;
       return Number(lots.toFixed(2));
+    }
+
+    function updateScorecard() {
+      updatePositionSizeCard();
     }
 
     function updatePositionSizeCard() {
@@ -1495,42 +1380,6 @@
       updatePositionSizeCard();
     };
 
-    function updateScorecard() {
-      updateAiScoreButton();
-      updatePositionSizeCard();
-      const body = document.getElementById("setupCardBody");
-      const s = state.activeSetup;
-      const limitMapKey = `${state.pair}|${state.tf}`;
-      const placed = state.placedLimits[limitMapKey];
-      const isPlaced = !!placed;
-      if (!s) {
-        body.innerHTML = `
-          <span>${isPlaced ? `Placed ${state.pair} ${state.tf}` : `No setup`}</span>
-          ${isPlaced
-            ? `<button class="btn-limit placed" id="cardLimitBtn">Remove Limit</button>`
-            : `<button class="btn-limit" disabled>Place Limit</button>`}
-        `;
-        if (isPlaced) {
-          document.getElementById("cardLimitBtn").onclick = () => removeLimit(limitMapKey);
-        }
-        const mobLbl = document.getElementById("mobLimitLabel");
-        if (mobLbl) mobLbl.textContent = isPlaced ? "Remove" : "Limit";
-        return;
-      }
-      const entry = computeEntry(s);
-      body.innerHTML = `
-        <span style="display:inline-flex;align-items:center;gap:6px">
-          <strong style="color:var(--text)">${s.pair}</strong>
-          <span>${s.timeframe}</span>
-          <span>${entry.toFixed(state.precision)}</span>
-        </span>
-        <button class="btn-limit ${isPlaced ? "placed" : ""}" id="cardLimitBtn">${isPlaced ? "Remove Limit" : "Place Limit"}</button>
-      `;
-      document.getElementById("cardLimitBtn").onclick = () => isPlaced ? removeLimit(limitMapKey) : placeLimit(s);
-      const mobLbl = document.getElementById("mobLimitLabel");
-      if (mobLbl) mobLbl.textContent = isPlaced ? "Remove" : "Limit";
-    }
-
     function drawArrow(x1, y1, x2, y2, color) {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
@@ -1553,7 +1402,6 @@
       const x1 = Math.min(c1.x, c2.x), x2 = Math.max(c1.x, c2.x, x1 + 40);
       const ratios = [
         { r: 1, label: "1", color: fibColor },
-        { r: 0.81, label: "0.81", color: "#2962ff" },
         { r: 0.75, label: "0.75", color: "#c7b278" },
         { r: 0.5, label: "0.5", color: fibColor },
         { r: 0, label: "0", color: fibColor },
@@ -1742,25 +1590,6 @@
         }
       }
 
-      for (const al of state.alerts) {
-        if (al.pair !== state.pair) continue;
-        const y = candleSeries.priceToCoordinate(al.price);
-        if (y === null) continue;
-        ctx.save();
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 1;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(plotMaxX, y);
-        ctx.stroke();
-        ctx.restore();
-        ctx.font = "600 10px -apple-system, sans-serif";
-        ctx.fillStyle = "#d97706";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "bottom";
-        ctx.fillText(`🔔 ${Number(al.price).toFixed(state.precision)}${al.note ? " · " + al.note : ""}`, 8, y - 3);
-      }
 
       if (state.magnet && state.hoverPt && state.tool !== "cursor") {
         const c = pointToCoord(state.hoverPt);
@@ -1795,7 +1624,7 @@
       const placed = state.placedLimits[cacheKey];
       state.activeSetup = placed
         ? limitSetup(placed)
-        : ((data.setups || []).find((s) => s.status === "Pending @ 0.81") || (data.setups || [])[0] || null);
+        : ((data.setups || []).find((s) => s.status === "Pending @ 0.75") || (data.setups || [])[0] || null);
 
       candleSeries.applyOptions({ priceFormat: { type: "price", precision: state.precision, minMove: 1 / 10 ** state.precision } });
       candleSeries.setData(state.bars);
@@ -1804,7 +1633,6 @@
         chart.timeScale().fitContent();
       }
       updateScorecard();
-      updateNewsIndicators();
       checkAggressiveMove();
       renderMobileWheels();
       requestAnimationFrame(drawOverlay);
@@ -1835,12 +1663,12 @@
     }
     function bestSetup(pair) {
       const list = state.setups.filter((s) => s.pair === pair);
-      return list.find((s) => s.status === "Pending @ 0.81") || list[0] || null;
+      return list.find((s) => s.status === "Pending @ 0.75") || list[0] || null;
     }
     function pendingByTf(tf) {
       const seen = new Set();
       return state.setups.filter((s) => {
-        if (s.timeframe !== tf || s.status !== "Pending @ 0.81" || seen.has(s.pair)) return false;
+        if (s.timeframe !== tf || s.status !== "Pending @ 0.75" || seen.has(s.pair)) return false;
         seen.add(s.pair);
         return true;
       });
@@ -1876,10 +1704,6 @@
       const isFlagged = state.flagged.includes(fKey);
       const selected = pair === state.pair && rowTf === state.tf;
       const inZone = setup ? isInEntryHalf(setup) : false;
-      const aiR = state.aiRatings[fKey] || state.placedLimits[fKey]?.ai_rating;
-      const aiBadge = aiR && aiR.score != null
-        ? `<span class="pill" style="font-size:9px;padding:1px 5px;background:${aiR.score >= 7 ? "rgba(11,135,91,0.14)" : aiR.score >= 5 ? "rgba(199,178,120,0.22)" : "rgba(217,45,32,0.14)"};color:${aiR.score >= 7 ? "var(--green)" : aiR.score >= 5 ? "#9c7516" : "var(--red)"}">${aiR.score}/10</span>`
-        : "";
       const fibBadge = inZone ? `<span class="pill" style="font-size:9px;padding:1px 4px;background:rgba(41,98,255,0.12);color:var(--blue)">${setup.direction === "Long" ? "<0.5" : ">0.5"}</span>` : "";
       const tfPill = setup ? `<span class="pill tf">${setup.timeframe}</span>` : (targetTf ? `<span class="pill tf">${targetTf}</span>` : `<span class="pill tf" style="opacity:0.4">—</span>`);
       const flagSvg = isFlagged
@@ -1892,7 +1716,7 @@
             <strong>${pair.replace("/", "")}</strong>
           </div>
           <div class="wl-right">
-            ${aiBadge}${fibBadge}${tfPill}
+            ${fibBadge}${tfPill}
           </div>
         </div>
       `;
@@ -2016,15 +1840,14 @@
         const res = await fetch(fresh ? "/api/scan" : "/api/cached-scan");
         const data = await res.json();
         state.pairs = data.pairs || [];
-        state.setups = data.setups || [];
+        state.setups = (data.setups || []).filter((s) => ["1h", "4h"].includes(s.timeframe));
         if (fresh) state.clientCache = {};
         if (!state.starred.length && Array.isArray(data.shortlist)) state.starred = data.shortlist;
         const dt = data.generated_utc ? new Date(data.generated_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "now";
         document.getElementById("scanMeta").textContent = `${state.setups.length} • ${dt}`;
         renderWatchlist();
         const first = bestSetup(state.pair) || (state.visibleRows[0]?.setup) || state.setups[0];
-        await loadChart(first ? first.pair : "EUR/USD", first ? first.timeframe : "30m", true);
-        autoRateAbove05Setups();
+        await loadChart(first ? first.pair : "EUR/USD", first ? first.timeframe : "1h", true);
       } finally {
         btn.disabled = false;
         btn.textContent = "Scan";
@@ -2256,45 +2079,7 @@
         const data = await res.json();
         state.newsEvents = Array.isArray(data.events) ? data.events : [];
       } catch {}
-      updateNewsIndicators();
     }
-
-    function updateNewsIndicators() {
-      const bottomEl = document.getElementById("newsBottomPill");
-      const topEl = document.getElementById("newsTopAlert");
-      if (!bottomEl || !topEl) return;
-      const [base, quote] = (state.pair || "").split("/");
-      const now = Date.now();
-      const matching = state.newsEvents
-        .filter((ev) => ev.country === base || ev.country === quote)
-        .map((ev) => ({ ...ev, diff: ev.ts_ms - now }))
-        .filter((ev) => ev.diff >= -15 * 60000 && ev.diff <= 12 * 3600000)
-        .sort((a, b) => a.diff - b.diff);
-
-      if (!matching.length) {
-        bottomEl.hidden = true;
-        topEl.hidden = true;
-        return;
-      }
-      const next = matching[0];
-      const timeStr = new Date(next.ts_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      if (next.diff <= 60 * 60000) {
-        bottomEl.hidden = true;
-        if (next.diff > 0 && next.diff <= 5 * 60000) {
-          const secs = Math.ceil(next.diff / 1000);
-          const m = Math.floor(secs / 60), s = secs % 60;
-          document.getElementById("newsTopTime").textContent = `${m}:${String(s).padStart(2, "0")}`;
-        } else {
-          document.getElementById("newsTopTime").textContent = next.diff <= 0 ? "NOW" : timeStr;
-        }
-        topEl.hidden = false;
-      } else {
-        topEl.hidden = true;
-        document.getElementById("newsBottomTime").textContent = timeStr;
-        bottomEl.hidden = false;
-      }
-    }
-    setInterval(() => { if (!document.hidden && state.newsEvents.length) updateNewsIndicators(); }, 1000);
 
     function checkAggressiveMove() {
       const box = document.getElementById("aggressiveAlert");
@@ -2376,59 +2161,6 @@
       document.getElementById("mobToolsBtn").classList.toggle("active", !on);
       setTimeout(() => { chart.applyOptions({ width: chartEl.clientWidth, height: chartEl.clientHeight }); drawOverlay(); }, 30);
     });
-    document.getElementById("mobLimitBtn").addEventListener("click", () => {
-      const key = `${state.pair}|${state.tf}`;
-      if (state.placedLimits[key]) removeLimit(key);
-      else if (state.activeSetup) placeLimit(state.activeSetup);
-      else setMobileView("watchlist");
-    });
-
-    async function loadAlerts() {
-      try {
-        const res = await fetch("/api/alerts");
-        const data = await res.json();
-        state.alerts = Array.isArray(data.alerts) ? data.alerts : [];
-        renderAlertList();
-        drawOverlay();
-      } catch {}
-    }
-
-    async function removeAlertById(id) {
-      const res = await fetch("/api/alerts/remove", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-      const d = await res.json();
-      if (d.ok) { state.alerts = d.alerts || []; renderAlertList(); drawOverlay(); }
-    }
-
-    function renderAlertList() {
-      const box = document.getElementById("alertList");
-      if (!box) return;
-      if (!state.alerts.length) {
-        box.innerHTML = `<div style="font-size:11.5px;color:var(--muted)">No active price alerts.</div>`;
-        return;
-      }
-      box.innerHTML = state.alerts.map((a) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 6px;background:var(--bg);border-radius:6px">
-          <span><strong>${a.pair}</strong> ${a.condition === "above" ? "≥" : "≤"} ${a.price}${a.note ? ` · <span style="color:var(--muted)">${a.note}</span>` : ""}</span>
-          <button class="pill-btn" data-del-alert="${a.id}" style="padding:2px 7px;color:var(--red)" title="Delete Alert">×</button>
-        </div>
-      `).join("");
-      box.querySelectorAll("[data-del-alert]").forEach((b) => b.addEventListener("click", () => removeAlertById(b.dataset.delAlert)));
-    }
-
-    function openAlertAtPrice(price) {
-      document.getElementById("alertModalTitle").textContent = `Add Alert — ${state.pair}`;
-      document.getElementById("alertPriceInput").value = price ? Number(price).toFixed(state.precision) : "";
-      document.getElementById("alertNoteInput").value = "";
-      document.getElementById("alertCondSelect").value = "auto";
-      renderAlertList();
-      document.getElementById("alertModal").hidden = false;
-      document.getElementById("alertNoteInput").focus();
-    }
-
     const chartCtxMenu = document.getElementById("chartCtxMenu");
     function hideCtxMenu() { chartCtxMenu.hidden = true; }
     document.addEventListener("click", (ev) => { if (!chartCtxMenu.contains(ev.target)) hideCtxMenu(); });
@@ -2439,39 +2171,21 @@
       const rect = chartEl.getBoundingClientRect();
       const clickY = ev.clientY - rect.top;
       const p = candleSeries.coordinateToPrice(clickY);
-      const validPrice = p !== null && !Number.isNaN(p);
-      const nearAlert = state.alerts.find((a) => {
-        if (a.pair !== state.pair) return false;
-        const ay = candleSeries.priceToCoordinate(a.price);
-        return ay !== null && Math.abs(ay - clickY) <= 12;
-      });
-      const priceLabel = validPrice ? Number(p).toFixed(state.precision) : "";
-      let html = `<button class="ctx-item" id="ctxResetBtn"><span>↺ Reset Chart</span></button>`;
-      if (validPrice) {
-        html += `<button class="ctx-item" id="ctxAlertBtn"><span>🔔 Set Alert at ${priceLabel}</span></button>`;
-      }
-      if (nearAlert) {
-        html += `<button class="ctx-item danger" id="ctxDelAlertBtn"><span>🗑 Delete Alert (${nearAlert.price})</span></button>`;
-      }
-      chartCtxMenu.innerHTML = html;
+      chartCtxMenu.innerHTML = `<button class="ctx-item" id="ctxResetBtn"><span>↺ Reset Chart</span></button>`;
       chartCtxMenu.hidden = false;
       const mw = chartCtxMenu.offsetWidth || 200;
       const mh = chartCtxMenu.offsetHeight || 90;
       chartCtxMenu.style.left = `${Math.min(ev.clientX, window.innerWidth - mw - 8)}px`;
       chartCtxMenu.style.top = `${Math.min(ev.clientY, window.innerHeight - mh - 8)}px`;
-
       document.getElementById("ctxResetBtn").onclick = () => { hideCtxMenu(); resetChartView(); };
-      const ab = document.getElementById("ctxAlertBtn");
-      if (ab) ab.onclick = () => { hideCtxMenu(); openAlertAtPrice(p); };
-      const db = document.getElementById("ctxDelAlertBtn");
-      if (db && nearAlert) db.onclick = () => { hideCtxMenu(); removeAlertById(nearAlert.id); };
     });
 
     function openNewsModal() {
       const body = document.getElementById("newsModalBody");
       const now = Date.now();
+      const weekAhead = now + 7 * 24 * 3600000;
       const upcoming = (state.newsEvents || [])
-        .filter((e) => e.ts_ms >= now - 3600000)
+        .filter((e) => e.ts_ms >= now && e.ts_ms <= weekAhead)
         .slice()
         .sort((a, b) => a.ts_ms - b.ts_ms);
       if (!upcoming.length) {
@@ -2480,8 +2194,6 @@
         body.innerHTML = upcoming.map((e) => {
           const dt = new Date(e.ts_ms);
           const when = dt.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-          const pairs = (state.pairs || []).filter((p) => p.includes(e.country));
-          const chips = pairs.map((p) => `<button class="pill-btn" data-news-pair="${p}" style="padding:2px 6px;font-size:10.5px">${p.replace("/", "")}</button>`).join("");
           return `
             <div style="padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:5px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -2492,72 +2204,14 @@
                 </span>
                 <span style="color:var(--muted);font-size:11px;white-space:nowrap">${when}</span>
               </div>
-              ${chips ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${chips}</div>` : ""}
             </div>
           `;
         }).join("");
-        body.querySelectorAll("[data-news-pair]").forEach((b) => b.addEventListener("click", () => {
-          document.getElementById("newsModal").hidden = true;
-          loadChart(b.dataset.newsPair, state.tf, true);
-        }));
       }
       document.getElementById("newsModal").hidden = false;
     }
     document.getElementById("newsModalBtn").addEventListener("click", openNewsModal);
     document.getElementById("newsCloseBtn").addEventListener("click", () => { document.getElementById("newsModal").hidden = true; });
-
-    (function wireTouchLongPressAlert() {
-      let timer = null, startX = 0, startY = 0;
-      chartWrap.addEventListener("touchstart", (ev) => {
-        if (ev.touches.length !== 1 || state.tool !== "cursor") return;
-        const t = ev.touches[0];
-        startX = t.clientX; startY = t.clientY;
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          const rect = chartEl.getBoundingClientRect();
-          const p = candleSeries.coordinateToPrice(startY - rect.top);
-          if (p !== null && !Number.isNaN(p)) openAlertAtPrice(p);
-        }, 500);
-      }, { passive: true });
-      chartWrap.addEventListener("touchmove", (ev) => {
-        if (!timer || ev.touches.length !== 1) return;
-        const t = ev.touches[0];
-        if (Math.hypot(t.clientX - startX, t.clientY - startY) > 10) { clearTimeout(timer); timer = null; }
-      }, { passive: true });
-      chartWrap.addEventListener("touchend", () => { clearTimeout(timer); timer = null; }, { passive: true });
-      chartWrap.addEventListener("touchcancel", () => { clearTimeout(timer); timer = null; }, { passive: true });
-    })();
-
-    document.getElementById("alertBtn").addEventListener("click", () => {
-      const lastClose = state.bars.length ? state.bars[state.bars.length - 1].close : 0;
-      const defaultP = state.activeSetup ? computeEntry(state.activeSetup) : lastClose;
-      openAlertAtPrice(defaultP);
-    });
-    document.getElementById("alertCloseBtn").addEventListener("click", () => { document.getElementById("alertModal").hidden = true; });
-    document.getElementById("alertSaveBtn").addEventListener("click", async () => {
-      const price = parseFloat(document.getElementById("alertPriceInput").value);
-      if (!price || Number.isNaN(price)) { alert("Enter a valid price."); return; }
-      const condSel = document.getElementById("alertCondSelect").value;
-      const ref = state.bars.length ? state.bars[state.bars.length - 1].close : price;
-      const res = await fetch("/api/alerts/add", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pair: state.pair,
-          price,
-          condition: condSel === "auto" ? null : condSel,
-          ref_price: ref,
-          note: document.getElementById("alertNoteInput").value.trim(),
-        }),
-      });
-      const d = await res.json();
-      if (d.ok) {
-        state.alerts = d.alerts || [];
-        renderAlertList();
-        drawOverlay();
-        document.getElementById("alertModal").hidden = true;
-      }
-    });
 
     function captureChartImageB64() {
       const baseCanvas = chart.takeScreenshot();
@@ -2572,172 +2226,8 @@
       return out.toDataURL("image/jpeg", 0.82);
     }
 
-    function getRatingForKey(key) {
-      return state.placedLimits[key]?.ai_rating || state.aiRatings[key] || null;
-    }
-
-    function updateAiScoreButton() {
-      const btn = document.getElementById("aiScoreBtn");
-      if (!btn) return;
-      const key = `${state.pair}|${state.tf}`;
-      if (state.aiRatingBusyKey === key) {
-        btn.hidden = false;
-        btn.textContent = "✨ Rating...";
-        btn.style.color = "";
-        btn.style.borderColor = "";
-        return;
-      }
-      const r = getRatingForKey(key);
-      if (!r) {
-        btn.hidden = true;
-        return;
-      }
-      const sc = Number(r.score);
-      const color = sc >= 8 ? "var(--green)" : (sc >= 5 ? "#d97706" : "var(--red)");
-      btn.hidden = false;
-      btn.textContent = `✨ ${r.score ?? "?"}/10`;
-      btn.style.color = color;
-      btn.style.borderColor = color;
-    }
-
-    function showAiResultModal(r, pair = state.pair, tf = state.tf) {
-      const scoreColor = r.score >= 8 ? "var(--green)" : (r.score >= 5 ? "#d97706" : "var(--red)");
-      const reasons = Array.isArray(r.reasons_to_avoid) && r.reasons_to_avoid.length
-        ? `<ul style="margin:4px 0 0 18px;display:flex;flex-direction:column;gap:4px">${r.reasons_to_avoid.map((x) => `<li>${x}</li>`).join("")}</ul>`
-        : `<div style="color:var(--green)">No major red flags spotted.</div>`;
-      document.getElementById("aiModalTitle").textContent = `✨ AI Rating — ${pair} (${tf})`;
-      document.getElementById("aiConfirmPane").hidden = true;
-      const rp = document.getElementById("aiResultPane");
-      rp.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg);padding:8px 10px;border-radius:8px">
-          <strong style="font-size:18px;color:${scoreColor}">${r.score ?? "?"} / 10</strong>
-          <span class="pill" style="background:var(--surface);border:1px solid var(--border);font-weight:700">${r.verdict || "—"}</span>
-        </div>
-        <div>${r.summary || ""}</div>
-        <div><strong>Reasons to Avoid / Watch:</strong>${reasons}</div>
-      `;
-      rp.hidden = false;
-      document.getElementById("aiModal").hidden = false;
-    }
-
-    async function requestAiRating({ pair, tf, setup, saveToLimit = false, skipScreenshot = false }) {
-      const image_b64 = skipScreenshot ? "" : captureChartImageB64();
-      const newsSoon = !document.getElementById("newsTopAlert").hidden;
-      const key = `${pair}|${tf}`;
-      const res = await fetch("/api/ai/rate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image_b64,
-          pair,
-          tf,
-          setup,
-          entry_level: state.entryLevel,
-          news_soon: newsSoon,
-          save_to_limit: saveToLimit,
-          limit_key: saveToLimit ? key : "",
-        }),
-      });
-      const d = await res.json();
-      if (!res.ok || !d.ok) throw new Error(d.error || `HTTP ${res.status}`);
-      const r = d.result || {};
-      state.aiRatings[key] = r;
-      if (state.placedLimits[key]) state.placedLimits[key].ai_rating = r;
-      updateAiScoreButton();
-      renderWatchlist();
-      return r;
-    }
-
-    let _batchAiRunning = false;
-    async function autoRateAbove05Setups() {
-      if (_batchAiRunning) return;
-      _batchAiRunning = true;
-      try {
-        const targets = (state.setups || [])
-          .filter((s) => {
-            const k = `${s.pair}|${s.timeframe}`;
-            return isInEntryHalf(s) && !getRatingForKey(k);
-          })
-          .sort((a, b) => (Math.abs(computeEntry(a) - a.last_price) / pipUnit(a.pair)) - (Math.abs(computeEntry(b) - b.last_price) / pipUnit(b.pair)));
-
-        for (const s of targets) {
-          const k = `${s.pair}|${s.timeframe}`;
-          if (getRatingForKey(k)) continue;
-          const isCurrent = s.pair === state.pair && s.timeframe === state.tf;
-          state.aiRatingBusyKey = k;
-          updateAiScoreButton();
-          try {
-            await requestAiRating({ pair: s.pair, tf: s.timeframe, setup: s, saveToLimit: false, skipScreenshot: !isCurrent });
-          } catch (err) {
-            console.warn("Batch AI rating stopped:", err);
-            if (String(err.message || "").includes("GEMINI_API_KEY")) break;
-          } finally {
-            if (state.aiRatingBusyKey === k) state.aiRatingBusyKey = null;
-            updateAiScoreButton();
-          }
-          await new Promise((res) => setTimeout(res, 1500));
-        }
-      } finally {
-        _batchAiRunning = false;
-      }
-    }
-
-    async function autoRatePlacedLimit(setup) {
-      if (!setup || !setup.pair || !setup.timeframe) return;
-      const key = `${setup.pair}|${setup.timeframe}`;
-      state.aiRatingBusyKey = key;
-      updateAiScoreButton();
-      try {
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        await requestAiRating({ pair: setup.pair, tf: setup.timeframe, setup, saveToLimit: true });
-      } catch (err) {
-        console.warn("Auto AI rating failed:", err);
-      } finally {
-        if (state.aiRatingBusyKey === key) state.aiRatingBusyKey = null;
-        updateAiScoreButton();
-      }
-    }
-
-    document.getElementById("aiScoreBtn").addEventListener("click", () => {
-      const key = `${state.pair}|${state.tf}`;
-      const r = getRatingForKey(key);
-      if (r) showAiResultModal(r, state.pair, state.tf);
-    });
-
-    document.getElementById("aiRateBtn").addEventListener("click", () => {
-      document.getElementById("aiModalTitle").textContent = `✨ AI Rate — ${state.pair} (${state.tf})`;
-      document.getElementById("aiConfirmText").textContent =
-        `Analyze ${state.pair} (${state.tf}) chart screenshot with Gemini Vision? Only runs when you confirm to save tokens.`;
-      document.getElementById("aiConfirmPane").hidden = false;
-      document.getElementById("aiResultPane").hidden = true;
-      document.getElementById("aiRunBtn").disabled = false;
-      document.getElementById("aiRunBtn").textContent = "Confirm & Rate";
-      document.getElementById("aiModal").hidden = false;
-    });
-    document.getElementById("aiCloseBtn").addEventListener("click", () => { document.getElementById("aiModal").hidden = true; });
-    document.getElementById("aiCancelBtn").addEventListener("click", () => { document.getElementById("aiModal").hidden = true; });
-    document.getElementById("aiRunBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("aiRunBtn");
-      btn.disabled = true;
-      btn.textContent = "Analyzing...";
-      try {
-        const key = `${state.pair}|${state.tf}`;
-        const r = await requestAiRating({
-          pair: state.pair,
-          tf: state.tf,
-          setup: state.activeSetup,
-          saveToLimit: !!state.placedLimits[key],
-        });
-        showAiResultModal(r, state.pair, state.tf);
-      } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Confirm & Rate";
-        alert("AI Rating failed: " + err.message);
-      }
-    });
-
     applyVisualPrefs();
-    Promise.all([loadPlacedLimits(), loadAlerts(), loadHighImpactNews(), loadSyncedState(), runScan(false)]);
+    Promise.all([loadPlacedLimits(), loadHighImpactNews(), loadSyncedState(), runScan(false)]);
   </script>
 </body>
 </html>

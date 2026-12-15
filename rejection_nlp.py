@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import os
-import urllib.request
 from collections import defaultdict
 from typing import Any
 
@@ -27,36 +24,7 @@ def classify_comment_local(comment: str) -> str:
     return "OTHER"
 
 
-def classify_comment_gemini(comment: str, api_key: str) -> str | None:
-    """Optional Gemini free-tier classification when GEMINI_API_KEY is configured."""
-    if not api_key:
-        return None
-    themes = [t for t, _ in THEME_RULES] + ["OTHER"]
-    prompt = (
-        f"Classify this trader's manual rejection reason into exactly ONE of these labels: {', '.join(themes)}.\n"
-        f"Comment: {comment!r}\nReply with ONLY the label."
-    )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = data["candidates"][0]["content"]["parts"][0]["text"].strip().upper()
-        for t in themes:
-            if t in text:
-                return t
-    except Exception:
-        return None
-    return None
-
-
 def classify_rejection(comment: str) -> str:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if api_key:
-        res = classify_comment_gemini(comment, api_key)
-        if res:
-            return res
     return classify_comment_local(comment)
 
 

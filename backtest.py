@@ -1,7 +1,7 @@
-"""Walk-forward backtest for the 24-pair LQ Grab + BOS + FVG + 0.75/0.81 Fib strategy.
+"""Walk-forward backtest for the 24-pair LQ Grab + BOS + FVG + 0.75 Fib strategy.
 
-Uses Yahoo Finance maximum free history (~2 years / 730d for 1h -> 1h/2h/4h,
-and 60d for 30m) with zero look-ahead bias.
+Uses Yahoo Finance maximum free history (~2 years / 730d for 1h -> 1h/4h)
+with zero look-ahead bias.
 """
 
 from __future__ import annotations
@@ -103,17 +103,16 @@ def simulate_setup(
     return TradeResult(pair, tf, setup.direction, entry_level, "UNFILLED", 0.0)
 
 
-def fetch_pair_data(pair: str) -> tuple[str, list[fs.Candle], list[fs.Candle]]:
-    return pair, fetch_yahoo_max(pair, "1h", "730d"), fetch_yahoo_max(pair, "30m", "60d")
+def fetch_pair_data(pair: str) -> tuple[str, list[fs.Candle]]:
+    return pair, fetch_yahoo_max(pair, "1h", "730d")
 
 
-def backtest_pair_data(args: tuple[str, list[fs.Candle], list[fs.Candle]]) -> list[TradeResult]:
-    pair, h1, m30 = args
+def backtest_pair_data(args: tuple[str, list[fs.Candle]]) -> list[TradeResult]:
+    pair, h1 = args
     results: list[TradeResult] = []
-    h2 = aggregate_candles(h1, 2)
     h4 = aggregate_candles(h1, 4)
 
-    for tf, bars in (("4h", h4), ("2h", h2), ("1h", h1), ("30m", m30)):
+    for tf, bars in (("4h", h4), ("1h", h1)):
         if len(bars) < 120:
             continue
         seen_setups: set[tuple[str, int]] = set()
@@ -121,14 +120,14 @@ def backtest_pair_data(args: tuple[str, list[fs.Candle], list[fs.Candle]]) -> li
             window = bars[i - 109 : i + 1]
             for fn in (fs.scan_bearish, fs.scan_bullish):
                 s = fn(pair, tf, window)
-                if not s or s.status != "Pending @ 0.81":
+                if not s or s.status != "Pending @ 0.75":
                     continue
                 key = (s.direction, s.swing_extreme_ts)
                 if key in seen_setups:
                     continue
                 seen_setups.add(key)
                 future = bars[i + 1 :]
-                for lvl in (0.75, 0.81):
+                for lvl in (0.75,):
                     results.append(simulate_setup(pair, tf, s, future, lvl))
     return results
 
@@ -166,7 +165,7 @@ def summarize(trades: list[TradeResult]) -> dict:
 
 
 def main() -> None:
-    datasets: list[tuple[str, list[fs.Candle], list[fs.Candle]]] = []
+    datasets: list[tuple[str, list[fs.Candle]]] = []
     with ThreadPoolExecutor(max_workers=12) as pool:
         futs = {pool.submit(fetch_pair_data, p): p for p in fs.FOREX_PAIRS}
         for fut in as_completed(futs):
@@ -181,12 +180,12 @@ def main() -> None:
         for res in pool.map(backtest_pair_data, datasets):
             all_results.extend(res)
 
-    print("\n=== 24-Pair Walk-Forward Backtest (1h/2h/4h ~2y, 30m 60d) ===")
+    print("\n=== 24-Pair Walk-Forward Backtest (1h/4h ~2y) ===")
     summary_out: dict[str, dict] = {}
-    for lvl in (0.75, 0.81):
+    for lvl in (0.75,):
         print(f"\n--- Entry @ {lvl} ---")
         print(f"{'TF':<6} {'Setups':>6} {'Filled':>6} {'Wins':>5} {'Loss':>5} {'Ambig':>5} {'Win%':>6} {'TotalR':>8} {'AvgR':>6} {'PF':>6} {'MaxDD':>7}")
-        for tf in ("4h", "2h", "1h", "30m", "ALL"):
+        for tf in ("4h", "1h", "ALL"):
             sub = [t for t in all_results if t.entry_level == lvl and (tf == "ALL" or t.tf == tf)]
             st = summarize(sub)
             summary_out[f"{lvl}_{tf}"] = st

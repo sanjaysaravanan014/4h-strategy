@@ -34,7 +34,7 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
-VALID_TFS = {"4h", "1h", "30m"}
+VALID_TFS = {"4h", "1h"}
 VALID_DIRS = {"Long", "Short"}
 VALID_DECISIONS = {"ACCEPTED", "REJECTED"}
 VALID_MODES = {"ACTUAL", "HYPOTHETICAL"}
@@ -320,7 +320,7 @@ class SupabaseStore:
                         """,
                         (setup_id, rejection_reason, additional_note),
                     )
-                for lvl in (0.75, 0.81):
+                for lvl in (0.75,):
                     cur.execute(
                         """
                         INSERT INTO trade_outcomes (setup_id, tracking_mode, entry_level, status)

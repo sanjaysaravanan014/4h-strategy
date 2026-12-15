@@ -128,7 +128,7 @@ def _resolve_ltf(
 ) -> str | None:
     if not ltf_fetcher:
         return None
-    sub_tf = "5m" if tf == "30m" else "15m"
+    sub_tf = "15m"
     try:
         sub_bars = ltf_fetcher(pair, candle_ts_ms, sub_tf)
     except Exception:

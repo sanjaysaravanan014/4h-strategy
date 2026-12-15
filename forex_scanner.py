@@ -1,6 +1,6 @@
-"""Fast 24-pair Forex scanner for the LQ Grab + BOS + FVG (0.5) + 0.81 Fib strategy.
+"""Fast 24-pair Forex scanner for the LQ Grab + BOS + FVG (0.5) + 0.75 Fib strategy.
 
-Uses only the Python standard library (zero pip installs) to fetch 1h and 30m
+Uses only the Python standard library (zero pip installs) to fetch 1h
 candles in parallel, apply all 4 mechanical rules, print a shortlist table, and
 write `scan_shortlist.json` for zero-bloat Antigravity OpenMarket chart marking.
 """
@@ -21,7 +21,7 @@ FOREX_PAIRS = [
     "GBP/CAD", "GBP/CHF", "NZD/CAD", "NZD/JPY", "NZD/USD", "USD/CHF",
 ]
 
-TIMEFRAMES = ("1h", "30m")
+TIMEFRAMES = ("1h",)
 
 
 @dataclass
@@ -150,7 +150,7 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue  # Skip overlapping/choppy displacement legs
 
         fib_50 = swing_low + 0.5 * (h2 - swing_low)
-        entry_081 = swing_low + 0.81 * (h2 - swing_low)
+        entry_081 = swing_low + 0.75 * (h2 - swing_low)
 
         # Bearish FVG (>= 1.5 pips) must be present above 0.5 (including c2 = sl_low_idx)
         fvgs: list[tuple[float, float]] = []
@@ -161,9 +161,9 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
         if not fvgs:
             continue
 
-        # Check if 0.81 was already tapped any time after BOS
+        # Check if 0.75 was already tapped any time after BOS
         tapped_081 = any(candles[j].high >= entry_081 for j in range(bos_idx + 1, len(candles)))
-        status = "Triggered/Active" if tapped_081 else "Pending @ 0.81"
+        status = "Triggered/Active" if tapped_081 else "Pending @ 0.75"
         dist_pips = round(abs(entry_081 - last_close) / p_unit, 1)
         fvg_bot, fvg_top = fvgs[0]
 
@@ -239,7 +239,7 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue  # Skip overlapping/choppy displacement legs
 
         fib_50 = swing_high - 0.5 * (swing_high - l2)
-        entry_081 = swing_high - 0.81 * (swing_high - l2)
+        entry_081 = swing_high - 0.75 * (swing_high - l2)
 
         # Bullish FVG (>= 1.5 pips) must be present below 0.5 (including c2 = sh_idx)
         fvgs: list[tuple[float, float]] = []
@@ -251,7 +251,7 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
 
         tapped_081 = any(candles[j].low <= entry_081 for j in range(bos_idx + 1, len(candles)))
-        status = "Triggered/Active" if tapped_081 else "Pending @ 0.81"
+        status = "Triggered/Active" if tapped_081 else "Pending @ 0.75"
         dist_pips = round(abs(last_close - entry_081) / p_unit, 1)
         fvg_bot, fvg_top = fvgs[0]
 
@@ -317,7 +317,7 @@ def main() -> None:
 
     print(f"Scanned {len(FOREX_PAIRS)} pairs x {len(TIMEFRAMES)} TFs -> {len(setups)} setup(s) found.")
     if setups:
-        print(f"{'PAIR':<8} {'TF':<4} {'DIR':<6} {'ENTRY 0.81':<11} {'SL 1.0':<11} {'TP 0.0':<11} {'PIPS':<6} {'WAIT':<5} STATUS")
+        print(f"{'PAIR':<8} {'TF':<4} {'DIR':<6} {'ENTRY 0.75':<11} {'SL 1.0':<11} {'TP 0.0':<11} {'PIPS':<6} {'WAIT':<5} STATUS")
         print("-" * 82)
         for s in setups:
             print(

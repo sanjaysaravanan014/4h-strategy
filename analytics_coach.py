@@ -1,10 +1,8 @@
-"""Phases 8-10: Performance analytics, pattern detection, Gemini coach, and proposals."""
+"""Performance analytics, pattern detection, weekly reports, and proposals."""
 
 from __future__ import annotations
 
 import json
-import os
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +22,7 @@ def load_strategy_config() -> dict[str, Any]:
         "max_bars_waiting": 22,
         "pivot_left": 3,
         "pivot_right": 3,
-        "default_entry_level": 0.81,
+        "default_entry_level": 0.75,
         "skip_sessions": [],
         "min_sample_for_proposals": 15,
     }
@@ -141,29 +139,7 @@ def detect_patterns(actual_rows: list[dict[str, Any]], hyp_rows: list[dict[str, 
 
 
 def generate_weekly_report(comparison: dict[str, Any], hyp_rows: list[dict[str, Any]]) -> str:
-    """Python calculates all stats; Gemini free tier interprets them into a coaching report."""
-    comments = [r.get("rejection_reason") for r in hyp_rows if r.get("rejection_reason")][:25]
-    stats_payload = {"comparison": comparison, "sample_rejection_comments": comments}
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-
-    if api_key:
-        prompt = (
-            "You are a quantitative trading coach. Based ONLY on these verified Python statistics and trader rejection notes, "
-            "write a concise 7-point weekly review covering: (1) Strategy performance, (2) Acceptance vs Rejection stats, "
-            "(3) Most common rejection themes, (4) Whether rejected setups would have been profitable, "
-            "(5) Whether discretionary decisions improved results, (6) Potential behavioural biases, (7) Suggested experiments.\n\n"
-            f"{json.dumps(stats_payload, indent=2)}"
-        )
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
-        body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            return data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        except Exception:
-            pass
-
+    """Summarize weekly trading outcomes from locally calculated statistics."""
     a = comparison["accepted_all"]
     h = comparison["rejected_hypothetical"]
     return (
@@ -171,7 +147,7 @@ def generate_weekly_report(comparison: dict[str, Any], hyp_rows: list[dict[str, 
         f"2. Rejected Setups: {h['total_setups']} rejected ({h['win_rate']}% WR hypothetically, {h['total_r']}R).\n"
         f"3. Missed Winners vs Avoided Losses: {h['missed_profitable_opportunities']} missed winners, {h['avoided_losing_trades']} avoided losses.\n"
         f"4. Top Themes: {', '.join(t['theme'] for t in comparison['rejection_themes'][:3]) or 'None yet'}.\n"
-        f"5. Tip: Set GEMINI_API_KEY in .env / Render for full AI behavioural coaching."
+        f"5. Review the rejection themes and sample size before changing the strategy."
     )
 
 

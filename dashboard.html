@@ -229,7 +229,7 @@
       <button class="nav-btn" data-sec="hypothetical">6. Hypothetical Journal</button>
       <button class="nav-btn" data-sec="rej_analytics">7. Rejection Analytics</button>
       <button class="nav-btn" data-sec="compare">8. Accepted vs Rejected</button>
-      <button class="nav-btn" data-sec="weekly">9. Weekly AI Review</button>
+      <button class="nav-btn" data-sec="weekly">9. Weekly Review</button>
       <button class="nav-btn" data-sec="proposals">10. Strategy Proposals</button>
       <button class="nav-btn" data-sec="configs">11. Config History</button>
       <button class="nav-btn" data-sec="health">12. DB &amp; Backup Health</button>
@@ -238,7 +238,7 @@
     <main>
       <div class="filter-bar">
         <input id="fSearch" placeholder="Search pair / comment..." />
-        <select id="fTf"><option value="">All TFs</option><option>4h</option><option>1h</option><option>30m</option></select>
+        <select id="fTf"><option value="">All TFs</option><option>4h</option><option>1h</option></select>
         <select id="fDir"><option value="">All Dirs</option><option>Long</option><option>Short</option></select>
         <select id="fSession"><option value="">All Sessions</option><option>Asian</option><option>London</option><option>London/NY Overlap</option><option>New York</option><option>Late NY</option></select>
         <button id="applyFiltersBtn">Apply Filters</button>
@@ -361,8 +361,7 @@
               <span class="pill ${stClass}">${s.decision_state}</span>
             </div>
             <div class="meta-grid">
-              <div><span class="meta-label">Entry 0.75</span>${s.entry_075}</div>
-              <div><span class="meta-label">Entry 0.81</span>${s.entry_081}</div>
+              <div><span class="meta-label">Entry 0.75</span>${s.entry_081}</div>
               <div><span class="meta-label">SL 1.0 / TP 0.0</span>${s.sl_100} / ${s.tp_000}</div>
               <div><span class="meta-label">FVG / Range</span>${s.fvg_pips}p / ${s.range_pips}p</div>
               <div><span class="meta-label">Wait / Session</span>${s.bars_waiting}b • ${s.session}</div>
@@ -375,7 +374,7 @@
             ${s.decision_state === "REJECTED" ? `
               <div style="background:var(--bg);padding:8px;border-radius:6px;font-size:12px">
                 <strong>Rejection:</strong> ${s.rejection_reason || ""}
-                ${s.ai_theme ? `<br><span style="color:var(--muted)">AI Theme: ${s.ai_theme}</span>` : ""}
+                ${s.ai_theme ? `<br><span style="color:var(--muted)">Theme: ${s.ai_theme}</span>` : ""}
               </div>
             ` : ""}
             <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -466,7 +465,7 @@
       }
 
       if (s === "weekly") {
-        el.innerHTML = `<div class="card"><button class="primary" id="genWeeklyBtn">Generate Weekly AI Review</button><div id="weeklyOut"></div></div>`;
+        el.innerHTML = `<div class="card"><button class="primary" id="genWeeklyBtn">Generate Weekly Review</button><div id="weeklyOut"></div></div>`;
         document.getElementById("genWeeklyBtn").onclick = async () => {
           const res = await fetch("/api/hitl/weekly-review", { method: "POST" });
           const data = await res.json();

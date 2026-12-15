@@ -6,7 +6,7 @@
   "max_bars_waiting": 22,
   "pivot_left": 3,
   "pivot_right": 3,
-  "default_entry_level": 0.81,
+  "default_entry_level": 0.75,
   "skip_sessions": [],
   "min_sample_for_proposals": 15
 }

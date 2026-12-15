@@ -28,7 +28,7 @@ ACCOUNTS_FILE = ROOT / "mt5_accounts.json"
 EXAMPLE_FILE = ROOT / "mt5_accounts.example.json"
 STATE_FILE = ROOT / "data" / "mt5_bridge_state.json"
 
-TERMINAL_URL = os.environ.get("TERMINAL_URL", "https://fib-strategy.onrender.com").rstrip("/")
+TERMINAL_URL = os.environ.get("TERMINAL_URL", "http://127.0.0.1:8765").rstrip("/")
 POLL_INTERVAL_SEC = float(os.environ.get("MT5_POLL_SEC", "3.0"))
 
 
@@ -115,7 +115,7 @@ def place_limit_order(acc: dict, limit: dict) -> int | None:
 
     setup = limit.get("setup") or {}
     direction = limit.get("direction") or setup.get("direction") or ""
-    entry_level = float(limit.get("entry_level", 0.81))
+    entry_level = float(limit.get("entry_level", 0.75))
     tp_000 = float(limit.get("tp_price") or setup.get("tp_000") or 0)
     sl_100 = float(limit.get("sl_price") or setup.get("sl_100") or 0)
     entry_price = float(limit.get("entry_price") or (tp_000 + entry_level * (sl_100 - tp_000)))

@@ -5,7 +5,7 @@
 CREATE TABLE IF NOT EXISTS setups (
     setup_id TEXT PRIMARY KEY,
     pair TEXT NOT NULL,
-    timeframe TEXT NOT NULL CHECK (timeframe IN ('4h', '1h', '30m')),
+    timeframe TEXT NOT NULL CHECK (timeframe IN ('4h', '1h')),
     direction TEXT NOT NULL CHECK (direction IN ('Long', 'Short')),
     lq_grab_level DOUBLE PRECISION NOT NULL,
     lq_grab_ts BIGINT NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS trade_outcomes (
     id BIGSERIAL PRIMARY KEY,
     setup_id TEXT NOT NULL REFERENCES setups(setup_id) ON DELETE RESTRICT,
     tracking_mode TEXT NOT NULL CHECK (tracking_mode IN ('ACTUAL', 'HYPOTHETICAL')),
-    entry_level DOUBLE PRECISION NOT NULL CHECK (entry_level IN (0.75, 0.81)),
+    entry_level DOUBLE PRECISION NOT NULL CHECK (entry_level IN (0.75)),
     status TEXT NOT NULL DEFAULT 'PENDING'
         CHECK (status IN ('PENDING', 'FILLED', 'WIN', 'LOSS', 'MISSED', 'EXPIRED', 'AMBIGUOUS', 'CANCELLED')),
     filled_at TIMESTAMPTZ,
