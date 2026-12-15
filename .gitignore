@@ -2,8 +2,4 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
-db/write_outbox.jsonl
-db/backups/
-mt5_accounts.json
-data/mt5_bridge_state.json
 

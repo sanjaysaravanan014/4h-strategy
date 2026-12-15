@@ -177,44 +177,6 @@
       gap: 8px;
       flex-shrink: 0;
     }
-    .limit-pill-bottom {
-      display: inline-flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 312px;
-      max-width: 100%;
-      box-sizing: border-box;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 6px 5px 14px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--muted);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-      white-space: nowrap;
-      margin-left: auto;
-      flex-shrink: 0;
-    }
-    .limit-pill-bottom .btn-limit {
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 11.5px;
-      font-weight: 700;
-      line-height: 1.1;
-      background: var(--hover);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .limit-pill-bottom .btn-limit:hover:not(:disabled) {
-      background: var(--border);
-    }
-    .limit-pill-bottom .btn-limit.placed {
-      background: rgba(199, 178, 120, 0.22);
-      color: #8f6d1b;
-      border-color: rgba(199, 178, 120, 0.55);
-    }
     .agg-popup {
       position: absolute;
       top: 12px;
@@ -356,9 +318,7 @@
     }
     .btn-acc { background: rgba(11, 135, 91, 0.12); color: var(--green); border: 1px solid rgba(11, 135, 91, 0.3); padding: 7px 4px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .btn-rej { background: rgba(217, 45, 32, 0.1); color: var(--red); border: 1px solid rgba(217, 45, 32, 0.3); padding: 7px 4px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
-    .btn-limit { background: rgba(41, 98, 255, 0.12); color: var(--blue); border: 1px solid rgba(41, 98, 255, 0.3); padding: 7px 4px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
-    .btn-limit.placed { background: rgba(199, 178, 120, 0.22); color: #a17d22; border-color: rgba(199, 178, 120, 0.55); }
-    .btn-acc:disabled, .btn-rej:disabled, .btn-limit:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-acc:disabled, .btn-rej:disabled { opacity: 0.4; cursor: not-allowed; }
 
     .pos-size-card {
       padding: 10px 12px;
@@ -669,8 +629,6 @@
       body[data-mob-view="watchlist"] aside { display: flex; }
       .scanner-card { flex: 1; min-height: 0; max-height: none; }
       .wl-row { padding: 10px 8px; font-size: 13px; }
-      .btn-limit { padding: 10px; font-size: 13px; }
-      .limit-pill-bottom { width: 100%; }
       .tool-footer { display: none; padding: 0 8px 6px; flex-wrap: wrap; gap: 6px; }
       body[data-mob-tools="1"] .tool-footer { display: flex; }
       .fav-bar { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -942,7 +900,6 @@
       riskCurrency: savedPrefs.riskCurrency || "USD",
       pairs: [],
       setups: [],
-      placedLimits: {},
       newsEvents: [],
       dismissedAgg: new Set(),
       starred: [],
@@ -1163,102 +1120,6 @@
     function computeEntry(s) { return s.tp_000 + state.entryLevel * (s.sl_100 - s.tp_000); }
     function computeDistancePips(s) { return (Math.abs(computeEntry(s) - s.last_price) / pipUnit(s.pair)).toFixed(1); }
 
-    function limitKey(item) {
-      if (!item) return "";
-      if (item.key) return item.key;
-      const s = item.setup || item;
-      return (s.pair && s.timeframe) ? `${s.pair}|${s.timeframe}` : "";
-    }
-    function limitSetup(item) {
-      if (!item) return null;
-      return item.setup || item;
-    }
-    function setPlacedLimits(limits) {
-      const map = {};
-      for (const item of (Array.isArray(limits) ? limits : [])) {
-        const k = limitKey(item);
-        if (k) map[k] = item;
-      }
-      state.placedLimits = map;
-    }
-    async function loadPlacedLimits() {
-      try {
-        const res = await fetch("/api/limits");
-        if (!res.ok) return;
-        const data = await res.json();
-        setPlacedLimits(data.limits || []);
-        const activeKey = `${state.pair}|${state.tf}`;
-        if (state.placedLimits[activeKey]) {
-          state.activeSetup = limitSetup(state.placedLimits[activeKey]);
-          requestAnimationFrame(drawOverlay);
-        }
-        renderWatchlist();
-        updateScorecard();
-      } catch (err) {
-        console.warn("Failed to load placed limits:", err);
-      }
-    }
-    async function placeLimit(setup) {
-      const btn = document.getElementById("cardLimitBtn");
-      if (btn) { btn.disabled = true; btn.textContent = "Placing..."; }
-      try {
-        const computedLot = computeLotForSetup(setup);
-        const res = await fetch("/api/limits/place", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            setup,
-            entry_level: state.entryLevel,
-            lot_size: computedLot || 0,
-            risk_amount: state.riskAmount,
-            risk_currency: state.riskCurrency,
-          }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (Array.isArray(data.limits)) {
-          setPlacedLimits(data.limits);
-        } else {
-          const k = `${setup.pair}|${setup.timeframe}`;
-          state.placedLimits[k] = { key: k, pair: setup.pair, timeframe: setup.timeframe, entry_level: state.entryLevel, setup };
-        }
-        const key = `${state.pair}|${state.tf}`;
-        if (state.placedLimits[key]) {
-          state.activeSetup = limitSetup(state.placedLimits[key]);
-        }
-        renderWatchlist();
-        updateScorecard();
-        requestAnimationFrame(drawOverlay);
-      } catch (err) {
-        if (btn) { btn.disabled = false; btn.textContent = "Place Limit"; }
-        alert("Failed to place limit: " + err.message);
-      }
-    }
-    async function removeLimit(key) {
-      const btn = document.getElementById("cardLimitBtn");
-      if (btn) { btn.disabled = true; btn.textContent = "Removing..."; }
-      try {
-        const res = await fetch("/api/limits/remove", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (Array.isArray(data.limits)) {
-          setPlacedLimits(data.limits);
-        } else {
-          delete state.placedLimits[key];
-        }
-        renderWatchlist();
-        updateScorecard();
-        await loadChart(state.pair, state.tf, false, false);
-      } catch (err) {
-        if (btn) { btn.disabled = false; btn.textContent = "Remove Limit"; }
-        alert("Failed to remove limit: " + err.message);
-      }
-    }
-
     const FALLBACK_USD_RATES = {
       USD: 1, EUR: 1.08, GBP: 1.27, AUD: 0.64, NZD: 0.58,
       CAD: 1 / 1.42, CHF: 1 / 0.89, JPY: 1 / 152,
@@ -1288,19 +1149,6 @@
         return FALLBACK_USD_RATES[ccy] || 1;
       };
       return toUsd(fromCcy) / toUsd(toCcy);
-    }
-
-    function computeLotForSetup(s) {
-      if (!s || !s.pair) return 0;
-      const entry = computeEntry(s);
-      const sl = s.sl_100;
-      if (entry == null || sl == null || Math.abs(entry - sl) <= 0) return 0;
-      const unit = pipUnit(s.pair);
-      const stopPips = Math.abs(entry - sl) / unit;
-      const quote = s.pair.replace("/", "").slice(3, 6);
-      const pipValPerLot = 100000 * unit * getFxRate(quote, state.riskCurrency);
-      const lots = stopPips > 0 && pipValPerLot > 0 ? state.riskAmount / (stopPips * pipValPerLot) : 0;
-      return Number(lots.toFixed(2));
     }
 
     function updateScorecard() {
@@ -1621,10 +1469,7 @@
 
       state.bars = data.bars || [];
       state.precision = data.precision || 5;
-      const placed = state.placedLimits[cacheKey];
-      state.activeSetup = placed
-        ? limitSetup(placed)
-        : ((data.setups || []).find((s) => s.status === "Pending @ 0.75") || (data.setups || [])[0] || null);
+      state.activeSetup = (data.setups || []).find((s) => s.status === "Pending @ 0.75") || (data.setups || [])[0] || null;
 
       candleSeries.applyOptions({ priceFormat: { type: "price", precision: state.precision, minMove: 1 / 10 ** state.precision } });
       candleSeries.setData(state.bars);
@@ -1763,18 +1608,8 @@
         return byAlpha(a, b);
       };
 
-      let placedRows = Object.values(state.placedLimits).map((item) => {
-        const s = limitSetup(item);
-        const pair = item.pair || s?.pair || "";
-        const tf = item.timeframe || s?.timeframe || "";
-        return { pair, setup: s, targetTf: tf };
-      }).filter((r) => r.pair && r.targetTf);
-      if (q) placedRows = placedRows.filter((r) => r.pair.includes(q));
-      placedRows.sort(setupPrioritySort);
-
       const rowFlagKey = (r) => `${r.pair}|${r.targetTf || (r.setup ? r.setup.timeframe : state.tf)}`;
-      const placedKeys = new Set(placedRows.map((r) => `${r.pair}|${r.targetTf}`));
-      const dedupedRows = rows.filter((r) => !placedKeys.has(rowFlagKey(r)));
+      const dedupedRows = rows;
 
       const priorityRows = state.tab === "scanned"
         ? dedupedRows.filter((r) => isInEntryHalf(r.setup)).sort(setupPrioritySort)
@@ -1784,17 +1619,14 @@
       const flaggedRows = nonPriorityRows.filter((r) => state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
       const otherRows = nonPriorityRows.filter((r) => !state.flagged.includes(rowFlagKey(r))).sort(setupPrioritySort);
       state.visibleRows = state.tab === "starred"
-        ? [...placedRows, ...dedupedRows.slice().sort(byAlpha)]
+        ? dedupedRows.slice().sort(byAlpha)
         : state.tab === "scanned"
-          ? [...placedRows, ...priorityRows, ...flaggedRows, ...otherRows]
-          : [...placedRows, ...flaggedRows, ...otherRows];
+          ? [...priorityRows, ...flaggedRows, ...otherRows]
+          : [...flaggedRows, ...otherRows];
 
       const body = document.getElementById("watchlistBody");
       if (state.tab === "scanned") {
         let html = "";
-        if (placedRows.length) {
-          html += `<div class="wl-sec-head">Placed Limits · ${placedRows.length}</div>` + placedRows.map(renderRowHtml).join("");
-        }
         if (priorityRows.length) {
           html += `<div class="wl-sec-head">Priority (0.5+) · ${priorityRows.length}</div>` + priorityRows.map(renderRowHtml).join("");
         }
@@ -1805,9 +1637,6 @@
         body.innerHTML = html;
       } else if (state.tab === "all") {
         let html = "";
-        if (placedRows.length) {
-          html += `<div class="wl-sec-head">Placed Limits · ${placedRows.length}</div>` + placedRows.map(renderRowHtml).join("");
-        }
         if (flaggedRows.length) {
           html += `<div class="wl-sec-head">Flagged · ${flaggedRows.length}</div>` + flaggedRows.map(renderRowHtml).join("");
         }
@@ -1815,13 +1644,10 @@
         body.innerHTML = html;
       } else {
         let html = "";
-        if (placedRows.length) {
-          html += `<div class="wl-sec-head">Placed Limits · ${placedRows.length}</div>` + placedRows.map(renderRowHtml).join("");
-        }
         const sortedFlagged = dedupedRows.slice().sort(byAlpha);
         html += sortedFlagged.length
           ? `<div class="wl-sec-head">Flagged · ${sortedFlagged.length}</div>` + sortedFlagged.map(renderRowHtml).join("")
-          : (!placedRows.length ? `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged pairs yet.</div>` : "");
+          : `<div style="padding:12px 6px;font-size:11.5px;color:var(--muted)">No flagged pairs yet.</div>`;
         body.innerHTML = html;
       }
 
@@ -2227,7 +2053,7 @@
     }
 
     applyVisualPrefs();
-    Promise.all([loadPlacedLimits(), loadHighImpactNews(), loadSyncedState(), runScan(false)]);
+    Promise.all([loadHighImpactNews(), loadSyncedState(), runScan(false)]);
   </script>
 </body>
 </html>

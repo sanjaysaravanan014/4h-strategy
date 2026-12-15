@@ -24,7 +24,6 @@ import forex_scanner as fs
 ROOT = Path(__file__).resolve().parent
 SCAN_FILE = ROOT / "scan_shortlist.json"
 SHORTLIST_FILE = ROOT / "user_shortlist.json"
-PLACED_LIMITS_FILE = ROOT / "data" / "placed_limits.json"
 FLAGGED_FILE = ROOT / "data" / "flagged_pairs.json"
 DRAWINGS_FILE = ROOT / "data" / "user_drawings.json"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
@@ -34,88 +33,10 @@ HTML_FILE = ROOT / "terminal.html"
 _CANDLE_CACHE: dict[tuple[str, str], tuple[float, list[fs.Candle]]] = {}
 _REFRESHING: set[tuple[str, str]] = set()
 _CACHE_LOCK = threading.Lock()
-_LIMITS_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _FLAGGED_LOCK = threading.Lock()
 _DRAWINGS_LOCK = threading.Lock()
 
-_SYNCED_DOCS = {
-    "placed_limits.json",
-    "flagged_pairs.json",
-    "user_drawings.json",
-    "user_shortlist.json",
-    "scan_shortlist.json",
-}
-_FIRESTORE_LOCK = threading.Lock()
-_FIRESTORE_DB = None
-_FIRESTORE_INIT_DONE = False
-
-
-def _get_firestore_db():
-    global _FIRESTORE_DB, _FIRESTORE_INIT_DONE
-    if _FIRESTORE_INIT_DONE:
-        return _FIRESTORE_DB
-    with _FIRESTORE_LOCK:
-        if _FIRESTORE_INIT_DONE:
-            return _FIRESTORE_DB
-        _FIRESTORE_INIT_DONE = True
-        try:
-            import firebase_admin
-            from firebase_admin import credentials, firestore
-
-            cred_json = os.environ.get("FIREBASE_CREDENTIALS_JSON", "").strip()
-            cred_path = os.environ.get("FIREBASE_CREDENTIALS_PATH", "").strip()
-            if cred_json:
-                cred = credentials.Certificate(json.loads(cred_json))
-            elif cred_path and Path(cred_path).exists():
-                cred = credentials.Certificate(cred_path)
-            else:
-                return None
-
-            if not firebase_admin._apps:
-                firebase_admin.initialize_app(cred)
-            _FIRESTORE_DB = firestore.client()
-            print("[Firebase] Firestore sync enabled.", flush=True)
-        except Exception as exc:
-            print(f"[Firebase] Disabled ({exc})", flush=True)
-            _FIRESTORE_DB = None
-        return _FIRESTORE_DB
-
-
-def _firestore_load(filename: str):
-    if filename not in _SYNCED_DOCS:
-        return None
-    db = _get_firestore_db()
-    if db is None:
-        return None
-    try:
-        doc_id = filename.removesuffix(".json")
-        snap = db.collection("terminal_state").document(doc_id).get()
-        if snap.exists:
-            payload = (snap.to_dict() or {}).get("payload_json")
-            if isinstance(payload, str) and payload:
-                return json.loads(payload)
-    except Exception as exc:
-        print(f"[Firebase] Read error for {filename}: {exc}", flush=True)
-    return None
-
-
-def _firestore_save(filename: str, data) -> None:
-    if filename not in _SYNCED_DOCS:
-        return
-    db = _get_firestore_db()
-    if db is None:
-        return
-    try:
-        doc_id = filename.removesuffix(".json")
-        db.collection("terminal_state").document(doc_id).set(
-            {
-                "payload_json": json.dumps(data),
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-        )
-    except Exception as exc:
-        print(f"[Firebase] Write error for {filename}: {exc}", flush=True)
 CACHE_TTL_SEC = 10.0
 
 
@@ -280,26 +201,12 @@ def _load_json_file(path: Path, default):
             data = json.loads(raw)
             if isinstance(data, type(default)):
                 return data
-    remote = _firestore_load(path.name)
-    if remote is not None and isinstance(remote, type(default)):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(remote, indent=2), encoding="utf-8")
-        return remote
     return default
 
 
 def _save_json_file(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    _firestore_save(path.name, data)
-
-
-def _load_placed_limits() -> dict[str, dict]:
-    return _load_json_file(PLACED_LIMITS_FILE, {})
-
-
-def _save_placed_limits(limits_map: dict[str, dict]) -> None:
-    _save_json_file(PLACED_LIMITS_FILE, limits_map)
 
 
 def _get_high_impact_news() -> list[dict]:
@@ -433,12 +340,6 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
-        if parsed.path == "/api/limits":
-            with _LIMITS_LOCK:
-                limits = list(_load_placed_limits().values())
-            self._send_json({"limits": limits})
-            return
-
         if parsed.path == "/api/news":
             self._send_json({"events": _get_high_impact_news()})
             return
@@ -463,57 +364,6 @@ class TerminalHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            if parsed.path == "/api/limits/place":
-                data = self._read_json()
-                setup = data.get("setup")
-                if not isinstance(setup, dict) or not setup.get("pair") or not setup.get("timeframe"):
-                    raise ValueError("setup must be a dict containing pair and timeframe")
-                entry_level = 0.75
-                placed_at = data.get("placed_at") or datetime.now(timezone.utc).isoformat()
-                setup = dict(setup)
-                tp_000 = float(setup.get("tp_000", 0) or 0)
-                sl_100 = float(setup.get("sl_100", 0) or 0)
-                digits = 3 if str(setup["pair"]).endswith("JPY") else 5
-                entry_price = round(tp_000 + entry_level * (sl_100 - tp_000), digits)
-                key = f"{setup['pair']}|{setup['timeframe']}"
-                record = {
-                    "key": key,
-                    "pair": setup["pair"],
-                    "timeframe": setup["timeframe"],
-                    "direction": setup.get("direction", ""),
-                    "entry_level": entry_level,
-                    "entry_price": entry_price,
-                    "sl_price": round(sl_100, digits),
-                    "tp_price": round(tp_000, digits),
-                    "lot_size": round(float(data.get("lot_size") or 0), 2),
-                    "risk_amount": float(data.get("risk_amount") or 0),
-                    "risk_currency": str(data.get("risk_currency") or "USD"),
-                    "placed_at": placed_at,
-                    "setup": setup,
-                }
-                with _LIMITS_LOCK:
-                    limits_map = _load_placed_limits()
-                    limits_map[key] = record
-                    _save_placed_limits(limits_map)
-                    limits = list(limits_map.values())
-                self._send_json({"ok": True, "limits": limits})
-                return
-
-            if parsed.path == "/api/limits/remove":
-                data = self._read_json()
-                key = data.get("key")
-                if not key and data.get("pair") and data.get("timeframe"):
-                    key = f"{data['pair']}|{data['timeframe']}"
-                if not key:
-                    raise ValueError("key (or pair and timeframe) is required")
-                with _LIMITS_LOCK:
-                    limits_map = _load_placed_limits()
-                    limits_map.pop(key, None)
-                    _save_placed_limits(limits_map)
-                    limits = list(limits_map.values())
-                self._send_json({"ok": True, "limits": limits})
-                return
-
             if parsed.path == "/api/flagged":
                 data = self._read_json()
                 raw = data.get("flagged", [])
