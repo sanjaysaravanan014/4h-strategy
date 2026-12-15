@@ -6,8 +6,13 @@ for scanning all 24 pairs, fetching 1h/4h candles, and managing the shortlist.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
+import re
+import secrets
 import threading
 import time
 import urllib.parse
@@ -27,6 +32,11 @@ SHORTLIST_FILE = ROOT / "user_shortlist.json"
 FLAGGED_FILE = ROOT / "data" / "flagged_pairs.json"
 DRAWINGS_FILE = ROOT / "data" / "user_drawings.json"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
+USERS_FILE = ROOT / "data" / "users.json"
+VOTES_FILE = ROOT / "data" / "community_votes.json"
+AUTH_CONFIG_FILE = ROOT / "data" / "auth_config.json"
+AUTH_SECRET_FILE = ROOT / "data" / "auth_secret.key"
+USER_DATA_DIR = ROOT / "data" / "users"
 NEWS_TTL_SEC = 6 * 3600
 HTML_FILE = ROOT / "terminal.html"
 
@@ -36,6 +46,8 @@ _CACHE_LOCK = threading.Lock()
 _NEWS_LOCK = threading.Lock()
 _FLAGGED_LOCK = threading.Lock()
 _DRAWINGS_LOCK = threading.Lock()
+_AUTH_LOCK = threading.Lock()
+_VOTES_LOCK = threading.Lock()
 
 CACHE_TTL_SEC = 10.0
 
@@ -209,6 +221,173 @@ def _save_json_file(path: Path, data) -> None:
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
+SESSION_COOKIE = "fx_session"
+SESSION_TTL_SEC = 30 * 24 * 3600
+
+
+def _get_auth_secret() -> bytes:
+    env_secret = os.environ.get("AUTH_SECRET", "").strip()
+    if env_secret:
+        return env_secret.encode("utf-8")
+    if AUTH_SECRET_FILE.exists():
+        raw = AUTH_SECRET_FILE.read_text(encoding="utf-8").strip()
+        if raw:
+            return raw.encode("utf-8")
+    secret = secrets.token_hex(32)
+    AUTH_SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
+    AUTH_SECRET_FILE.write_text(secret, encoding="utf-8")
+    return secret.encode("utf-8")
+
+
+def _get_google_client_id() -> str:
+    env_cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    if env_cid:
+        return env_cid
+    cfg = _load_json_file(AUTH_CONFIG_FILE, {})
+    return str(cfg.get("google_client_id") or "").strip()
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(text: str) -> bytes:
+    pad = "=" * (-len(text) % 4)
+    return base64.urlsafe_b64decode(text + pad)
+
+
+def _sign_session(user_id: str) -> str:
+    payload = json.dumps({"uid": user_id, "exp": int(time.time()) + SESSION_TTL_SEC}, separators=(",", ":")).encode("utf-8")
+    body = _b64url_encode(payload)
+    sig = hmac.new(_get_auth_secret(), body.encode("ascii"), hashlib.sha256).digest()
+    return f"{body}.{_b64url_encode(sig)}"
+
+
+def _verify_session(token: str) -> str | None:
+    if not token or "." not in token:
+        return None
+    try:
+        body, sig_str = token.split(".", 1)
+        expected = hmac.new(_get_auth_secret(), body.encode("ascii"), hashlib.sha256).digest()
+        if not hmac.compare_digest(expected, _b64url_decode(sig_str)):
+            return None
+        payload = json.loads(_b64url_decode(body).decode("utf-8"))
+        if int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        return str(payload.get("uid") or "") or None
+    except Exception:
+        return None
+
+
+def _user_data_paths(user_id: str | None) -> tuple[Path, Path, Path]:
+    """Return (flagged_path, drawings_path, shortlist_path) for a user or global fallback."""
+    if not user_id:
+        return FLAGGED_FILE, DRAWINGS_FILE, SHORTLIST_FILE
+    safe_uid = re.sub(r"[^a-zA-Z0-9_.-]", "_", user_id)
+    base = USER_DATA_DIR / safe_uid
+    return base / "flagged_pairs.json", base / "drawings.json", base / "shortlist.json"
+
+
+def _sanitize_user(u: dict) -> dict:
+    return {
+        "id": u.get("id", ""),
+        "email": u.get("email", ""),
+        "name": u.get("name", ""),
+        "picture": u.get("picture", ""),
+        "provider": u.get("provider", "local"),
+        "role": u.get("role", "member"),
+        "status": u.get("status", "active"),
+        "created_at": u.get("created_at", ""),
+        "last_seen": u.get("last_seen", ""),
+    }
+
+
+def _upsert_user(user_id: str, email: str, name: str, picture: str, provider: str) -> tuple[dict, str | None]:
+    """Create or update a user record; returns (user_dict, error_message)."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _AUTH_LOCK:
+        users = _load_json_file(USERS_FILE, {})
+        existing = users.get(user_id)
+        if not existing and email:
+            for uid, u in users.items():
+                if str(u.get("email") or "").lower() == email.lower():
+                    existing = u
+                    user_id = uid
+                    break
+        if existing:
+            if existing.get("status") == "disabled":
+                return {}, "Account is disabled by an administrator"
+            existing["name"] = name or existing.get("name") or email.split("@")[0]
+            if picture:
+                existing["picture"] = picture
+            if provider == "google":
+                existing["provider"] = "google"
+            existing["last_seen"] = now_iso
+            users[user_id] = existing
+            _save_json_file(USERS_FILE, users)
+            return _sanitize_user(existing), None
+
+        role = "admin" if len(users) == 0 else "member"
+        record = {
+            "id": user_id,
+            "email": email,
+            "name": name or email.split("@")[0],
+            "picture": picture,
+            "provider": provider,
+            "role": role,
+            "status": "active",
+            "created_at": now_iso,
+            "last_seen": now_iso,
+        }
+        users[user_id] = record
+        _save_json_file(USERS_FILE, users)
+        return _sanitize_user(record), None
+
+
+def _verify_google_id_token(credential: str) -> dict:
+    """Verify Google Identity Services ID token via Google's tokeninfo endpoint."""
+    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(credential, safe="")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        info = json.loads(resp.read().decode("utf-8"))
+    if "error" in info or not info.get("sub"):
+        raise ValueError(info.get("error_description") or "Invalid Google token")
+    email_verified = str(info.get("email_verified", "")).lower() == "true"
+    if not email_verified:
+        raise ValueError("Google email is not verified")
+    expected_cid = _get_google_client_id()
+    if expected_cid and info.get("aud") != expected_cid:
+        raise ValueError("Google token audience mismatch")
+    return info
+
+
+def _compute_vote_summary(key: str, key_votes: dict, current_uid: str | None) -> dict:
+    take_count = 0
+    skip_count = 0
+    for v in key_votes.values():
+        choice = v.get("vote") if isinstance(v, dict) else v
+        if choice == "take":
+            take_count += 1
+        elif choice == "skip":
+            skip_count += 1
+    total = take_count + skip_count
+    take_pct = round((take_count / total) * 100) if total > 0 else 0
+    skip_pct = (100 - take_pct) if total > 0 else 0
+    user_entry = key_votes.get(current_uid) if current_uid else None
+    user_vote = user_entry.get("vote") if isinstance(user_entry, dict) else user_entry
+    if user_vote not in ("take", "skip"):
+        user_vote = None
+    return {
+        "key": key,
+        "take_count": take_count,
+        "skip_count": skip_count,
+        "total": total,
+        "take_pct": take_pct,
+        "skip_pct": skip_pct,
+        "user_vote": user_vote,
+    }
+
+
 def _get_high_impact_news() -> list[dict]:
     """Fetch and cache high-impact events for the upcoming calendar week."""
     with _NEWS_LOCK:
@@ -256,13 +435,41 @@ class TerminalHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         return  # Keep console clean
 
-    def _send_json(self, obj: object, status: int = HTTPStatus.OK) -> None:
+    def _send_json(self, obj: object, status: int = HTTPStatus.OK, set_cookies: list[str] | None = None) -> None:
         body = json.dumps(obj, default=str).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if set_cookies:
+            for c in set_cookies:
+                self.send_header("Set-Cookie", c)
         self.end_headers()
         self.wfile.write(body)
+
+    def _current_user(self) -> dict | None:
+        cookie_hdr = self.headers.get("Cookie", "")
+        token = None
+        for part in cookie_hdr.split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == SESSION_COOKIE:
+                token = urllib.parse.unquote(v)
+                break
+        uid = _verify_session(token) if token else None
+        if not uid:
+            return None
+        with _AUTH_LOCK:
+            users = _load_json_file(USERS_FILE, {})
+            u = users.get(uid)
+            if not u or u.get("status") == "disabled":
+                return None
+            return _sanitize_user(u)
+
+    def _session_cookie_header(self, user_id: str) -> str:
+        tok = urllib.parse.quote(_sign_session(user_id), safe="")
+        return f"{SESSION_COOKIE}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SEC}"
+
+    def _clear_cookie_header(self) -> str:
+        return f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
 
     def _read_json(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
@@ -288,7 +495,12 @@ class TerminalHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/cached-scan":
             scan_data = load_cached_scan()
-            scan_data["shortlist"] = load_shortlist(scan_data)
+            user = self._current_user()
+            _, _, sl_path = _user_data_paths(user["id"] if user else None)
+            if sl_path.exists():
+                scan_data["shortlist"] = _load_json_file(sl_path, [])
+            else:
+                scan_data["shortlist"] = load_shortlist(scan_data)
             self._send_json(scan_data)
             return
 
@@ -298,7 +510,9 @@ class TerminalHandler(BaseHTTPRequestHandler):
             for s in scan_data["setups"]:
                 if s["status"] == "Pending @ 0.75" and s["pair"] not in pending_pairs:
                     pending_pairs.append(s["pair"])
-            SHORTLIST_FILE.write_text(json.dumps(pending_pairs, indent=2), encoding="utf-8")
+            user = self._current_user()
+            _, _, sl_path = _user_data_paths(user["id"] if user else None)
+            _save_json_file(sl_path, pending_pairs)
             scan_data["shortlist"] = pending_pairs
             self._send_json(scan_data)
             return
@@ -345,38 +559,203 @@ class TerminalHandler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/sync":
+            user = self._current_user()
+            fl_path, dr_path, _ = _user_data_paths(user["id"] if user else None)
             with _FLAGGED_LOCK:
-                flagged = _load_json_file(FLAGGED_FILE, [])
+                flagged = _load_json_file(fl_path, [])
             with _DRAWINGS_LOCK:
-                drawings = _load_json_file(DRAWINGS_FILE, {})
-            self._send_json({"flagged": flagged, "drawings": drawings})
+                drawings = _load_json_file(dr_path, {})
+            self._send_json({"flagged": flagged, "drawings": drawings, "user": user})
+            return
+
+        if parsed.path == "/api/auth/me":
+            user = self._current_user()
+            with _AUTH_LOCK:
+                users = _load_json_file(USERS_FILE, {})
+            self._send_json({
+                "user": user,
+                "google_client_id": _get_google_client_id(),
+                "total_users": len(users),
+            })
+            return
+
+        if parsed.path == "/api/users":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Authentication required"}, HTTPStatus.UNAUTHORIZED)
+                return
+            with _AUTH_LOCK:
+                users = _load_json_file(USERS_FILE, {})
+            user_list = [_sanitize_user(u) for u in users.values()]
+            user_list.sort(key=lambda u: (0 if u["role"] == "admin" else 1, u["name"].lower()))
+            self._send_json({"users": user_list, "google_client_id": _get_google_client_id()})
+            return
+
+        if parsed.path == "/api/votes":
+            qs = urllib.parse.parse_qs(parsed.query)
+            key = qs.get("key", [""])[0].strip()
+            user = self._current_user()
+            uid = user["id"] if user else None
+            with _VOTES_LOCK:
+                all_votes = _load_json_file(VOTES_FILE, {})
+            if key:
+                summary = _compute_vote_summary(key, all_votes.get(key, {}), uid)
+                self._send_json(summary)
+            else:
+                summaries = {k: _compute_vote_summary(k, v, uid) for k, v in all_votes.items() if isinstance(v, dict)}
+                self._send_json({"votes": summaries})
             return
 
         self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        user = self._current_user()
+
         if parsed.path == "/api/shortlist":
             data = self._read_json()
             pairs = [p for p in data.get("shortlist", []) if p in fs.FOREX_PAIRS]
-            SHORTLIST_FILE.write_text(json.dumps(pairs, indent=2), encoding="utf-8")
+            _, _, sl_path = _user_data_paths(user["id"] if user else None)
+            _save_json_file(sl_path, pairs)
             self._send_json({"shortlist": pairs})
             return
 
         try:
+            if parsed.path == "/api/auth/google":
+                data = self._read_json()
+                credential = str(data.get("credential") or "").strip()
+                if not credential:
+                    raise ValueError("Missing Google credential")
+                info = _verify_google_id_token(credential)
+                uid = f"google:{info['sub']}"
+                email = str(info.get("email") or "").strip().lower()
+                name = str(info.get("name") or email.split("@")[0]).strip()
+                picture = str(info.get("picture") or "").strip()
+                saved_user, err = _upsert_user(uid, email, name, picture, "google")
+                if err:
+                    self._send_json({"error": err}, HTTPStatus.FORBIDDEN)
+                    return
+                self._send_json({"ok": True, "user": saved_user}, set_cookies=[self._session_cookie_header(saved_user["id"])])
+                return
+
+            if parsed.path == "/api/auth/signup":
+                data = self._read_json()
+                email = str(data.get("email") or "").strip().lower()
+                name = str(data.get("name") or "").strip()
+                if not email or "@" not in email:
+                    raise ValueError("Valid email is required")
+                if not name:
+                    name = email.split("@")[0]
+                uid = "local:" + hashlib.sha256(email.encode("utf-8")).hexdigest()[:16]
+                saved_user, err = _upsert_user(uid, email, name, "", "local")
+                if err:
+                    self._send_json({"error": err}, HTTPStatus.FORBIDDEN)
+                    return
+                self._send_json({"ok": True, "user": saved_user}, set_cookies=[self._session_cookie_header(saved_user["id"])])
+                return
+
+            if parsed.path == "/api/auth/logout":
+                self._send_json({"ok": True}, set_cookies=[self._clear_cookie_header()])
+                return
+
+            if parsed.path == "/api/auth/config":
+                with _AUTH_LOCK:
+                    users = _load_json_file(USERS_FILE, {})
+                if users and (not user or user.get("role") != "admin"):
+                    self._send_json({"error": "Admin privileges required"}, HTTPStatus.FORBIDDEN)
+                    return
+                data = self._read_json()
+                cid = str(data.get("google_client_id") or "").strip()
+                _save_json_file(AUTH_CONFIG_FILE, {"google_client_id": cid})
+                self._send_json({"ok": True, "google_client_id": cid})
+                return
+
+            if parsed.path == "/api/users/manage":
+                if not user or user.get("role") != "admin":
+                    self._send_json({"error": "Admin privileges required"}, HTTPStatus.FORBIDDEN)
+                    return
+                data = self._read_json()
+                action = str(data.get("action") or "")
+                target_id = str(data.get("user_id") or "")
+                if not target_id:
+                    raise ValueError("user_id required")
+                with _AUTH_LOCK:
+                    users = _load_json_file(USERS_FILE, {})
+                    if target_id not in users:
+                        raise ValueError("User not found")
+                    if action == "set_role":
+                        new_role = str(data.get("role") or "")
+                        if new_role not in ("admin", "member"):
+                            raise ValueError("Invalid role")
+                        if target_id == user["id"] and new_role != "admin":
+                            raise ValueError("Cannot demote yourself")
+                        users[target_id]["role"] = new_role
+                    elif action == "set_status":
+                        new_status = str(data.get("status") or "")
+                        if new_status not in ("active", "disabled"):
+                            raise ValueError("Invalid status")
+                        if target_id == user["id"] and new_status == "disabled":
+                            raise ValueError("Cannot disable yourself")
+                        users[target_id]["status"] = new_status
+                    elif action == "delete":
+                        if target_id == user["id"]:
+                            raise ValueError("Cannot delete yourself")
+                        users.pop(target_id, None)
+                    else:
+                        raise ValueError("Unknown action")
+                    _save_json_file(USERS_FILE, users)
+                    user_list = [_sanitize_user(u) for u in users.values()]
+                user_list.sort(key=lambda u: (0 if u["role"] == "admin" else 1, u["name"].lower()))
+                self._send_json({"ok": True, "users": user_list})
+                return
+
+            if parsed.path == "/api/votes":
+                if not user:
+                    self._send_json({"error": "Sign in required to vote"}, HTTPStatus.UNAUTHORIZED)
+                    return
+                data = self._read_json()
+                key = str(data.get("key") or "").strip()
+                vote = data.get("vote")
+                if not key or "|" not in key:
+                    raise ValueError("Valid setup key (pair|tf) is required")
+                if vote not in ("take", "skip", None):
+                    raise ValueError("vote must be 'take', 'skip', or null")
+                with _VOTES_LOCK:
+                    all_votes = _load_json_file(VOTES_FILE, {})
+                    key_votes = all_votes.get(key)
+                    if not isinstance(key_votes, dict):
+                        key_votes = {}
+                    if vote is None:
+                        key_votes.pop(user["id"], None)
+                    else:
+                        key_votes[user["id"]] = {
+                            "vote": vote,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        }
+                    if key_votes:
+                        all_votes[key] = key_votes
+                    else:
+                        all_votes.pop(key, None)
+                    _save_json_file(VOTES_FILE, all_votes)
+                    summary = _compute_vote_summary(key, key_votes, user["id"])
+                self._send_json(summary)
+                return
+
             if parsed.path == "/api/flagged":
                 data = self._read_json()
                 raw = data.get("flagged", [])
                 flagged = [str(k) for k in raw if isinstance(k, str) and "|" in k]
+                fl_path, _, _ = _user_data_paths(user["id"] if user else None)
                 with _FLAGGED_LOCK:
-                    _save_json_file(FLAGGED_FILE, flagged)
+                    _save_json_file(fl_path, flagged)
                 self._send_json({"ok": True, "flagged": flagged})
                 return
 
             if parsed.path == "/api/drawings":
                 data = self._read_json()
+                _, dr_path, _ = _user_data_paths(user["id"] if user else None)
                 with _DRAWINGS_LOCK:
-                    drawings = _load_json_file(DRAWINGS_FILE, {})
+                    drawings = _load_json_file(dr_path, {})
                     if isinstance(data.get("drawings"), dict):
                         for k, v in data["drawings"].items():
                             if isinstance(k, str) and isinstance(v, list):
@@ -392,7 +771,7 @@ class TerminalHandler(BaseHTTPRequestHandler):
                             drawings.pop(k, None)
                     else:
                         raise ValueError("key+list or drawings dict required")
-                    _save_json_file(DRAWINGS_FILE, drawings)
+                    _save_json_file(dr_path, drawings)
                 self._send_json({"ok": True, "drawings": drawings})
                 return
         except Exception as exc:

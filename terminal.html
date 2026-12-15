@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FX Terminal — Charts &amp; Scanner</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       color-scheme: light dark;
@@ -174,9 +175,148 @@
       padding: 0 8px 8px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
       flex-shrink: 0;
+      flex-wrap: wrap;
     }
+    .community-vote-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 6px 4px 14px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+      user-select: none;
+    }
+    .cv-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      margin-right: 2px;
+    }
+    .cv-btn {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--hover);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .cv-btn:hover { filter: brightness(0.96); }
+    .cv-btn.take.active {
+      background: #0b875b;
+      color: #ffffff;
+      border-color: #0b875b;
+    }
+    .cv-btn.skip.active {
+      background: #d92d20;
+      color: #ffffff;
+      border-color: #d92d20;
+    }
+    .cv-pct {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+    }
+    .cv-meta {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0 6px 0 2px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 4px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .user-pill:hover { background: var(--hover); }
+    .user-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .role-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--active);
+      color: var(--accent);
+    }
+    .auth-input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+    }
+    .user-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      font-size: 11.5px;
+    }
+    .user-row-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .user-row-meta { display: flex; flex-direction: column; min-width: 0; }
+    .user-row-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-row-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .mini-btn {
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: var(--hover); }
+    .mini-btn.danger { color: var(--red); border-color: rgba(217, 45, 32, 0.35); }
     .agg-popup {
       position: absolute;
       top: 12px;
@@ -723,6 +863,10 @@
       </button>
       <button class="pill-btn" id="settingsBtn" title="Customize">⚙</button>
       <button class="pill-btn" id="toggleSidebarBtn" title="Minimize Watchlist">◫</button>
+      <button class="user-pill" id="accountBtn" title="Account &amp; Multi-User Management">
+        <span class="user-avatar" id="accountAvatar">?</span>
+        <span id="accountLabel">Sign in</span>
+      </button>
     </div>
   </header>
 
@@ -840,6 +984,18 @@
       <button class="fav-btn" id="undoDrawBtn" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
       <button class="fav-btn" id="clearDrawBtn" title="Clear Drawings"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
     </div>
+    <div class="community-vote-bar" id="communityVoteBar" aria-label="Community Vote">
+      <span class="cv-label">Community Vote</span>
+      <button class="cv-btn take" id="voteTakeBtn" type="button">
+        <span>Take</span>
+        <span class="cv-pct" id="voteTakePct" hidden></span>
+      </button>
+      <button class="cv-btn skip" id="voteSkipBtn" type="button">
+        <span>Skip</span>
+        <span class="cv-pct" id="voteSkipPct" hidden></span>
+      </button>
+      <span class="cv-meta" id="voteMeta" hidden></span>
+    </div>
   </footer>
 
   <div class="ctx-menu" id="chartCtxMenu" hidden></div>
@@ -851,6 +1007,69 @@
         <button class="pill-btn" id="newsCloseBtn" style="padding:2px 8px">×</button>
       </div>
       <div id="newsModalBody" style="max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:12px"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="authModal" hidden>
+    <div class="modal" style="width:min(500px, 94vw);max-height:85vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:14px" id="authModalTitle">Sign Up / Sign In</strong>
+        <button class="pill-btn" id="authCloseBtn" style="padding:2px 8px">×</button>
+      </div>
+
+      <div id="authSignedOutView" style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:12px;color:var(--muted)">
+          Sign in with Google to save your own drawings &amp; flagged pairs and cast your Community Vote (Take / Skip).
+        </div>
+        <div id="gSignInWrap" style="display:flex;flex-direction:column;gap:6px">
+          <div id="gSignInBtn"></div>
+          <div id="gClientHint" style="font-size:11px;color:var(--muted)" hidden>
+            Google OAuth Client ID is not configured yet. Configure it below or use Quick Local Sign-Up to test multi-user voting.
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)">
+          <span style="flex:1;height:1px;background:var(--border)"></span>
+          <span>or Quick Sign-Up / Switch User</span>
+          <span style="flex:1;height:1px;background:var(--border)"></span>
+        </div>
+        <form id="localSignupForm" style="display:flex;flex-direction:column;gap:7px">
+          <input class="auth-input" id="signupNameInput" type="text" placeholder="Full Name (e.g. Alex)" required />
+          <input class="auth-input" id="signupEmailInput" type="email" placeholder="Email (e.g. alex@example.com)" required />
+          <button class="pill-btn solid" type="submit" style="justify-content:center;padding:7px 12px">Continue</button>
+        </form>
+        <div id="authErrorMsg" style="font-size:11.5px;color:var(--red)" hidden></div>
+      </div>
+
+      <div id="authSignedInView" style="display:flex;flex-direction:column;gap:12px" hidden>
+        <div class="user-row" style="background:var(--surface)">
+          <div class="user-row-info">
+            <span class="user-avatar" id="modalUserAvatar" style="width:30px;height:30px;font-size:12px"></span>
+            <div class="user-row-meta">
+              <span class="user-row-name" id="modalUserName"></span>
+              <span class="user-row-sub" id="modalUserEmail"></span>
+            </div>
+          </div>
+          <div class="user-row-actions">
+            <span class="role-badge" id="modalUserRole"></span>
+            <button class="mini-btn" id="logoutBtn" type="button">Sign out</button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:12.5px">Multi-User Management (<span id="usersCountLabel">0</span>)</strong>
+          <button class="mini-btn" id="refreshUsersBtn" type="button">Refresh</button>
+        </div>
+        <div id="usersListBody" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto"></div>
+
+        <div id="googleConfigSection" style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px" hidden>
+          <strong style="font-size:12px">Google OAuth Client ID (Admin)</strong>
+          <div style="display:flex;gap:6px">
+            <input class="auth-input" id="googleClientIdInput" type="text" placeholder="xxxxx.apps.googleusercontent.com" />
+            <button class="pill-btn solid" id="saveGoogleCidBtn" type="button">Save</button>
+          </div>
+          <span id="googleCidStatus" style="font-size:11px;color:var(--green)" hidden>Saved!</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -903,6 +1122,9 @@
       newsEvents: [],
       dismissedAgg: new Set(),
       starred: [],
+      currentUser: null,
+      googleClientId: "",
+      votesByKey: {},
       flagged: JSON.parse(localStorage.getItem("fx_flagged_tf_v1") || "[]"),
       bars: [],
       activeSetup: null,
@@ -1480,6 +1702,7 @@
       updateScorecard();
       checkAggressiveMove();
       renderMobileWheels();
+      loadCommunityVote(cacheKey);
       requestAnimationFrame(drawOverlay);
 
       if (state.visibleRows.length > 1) {
@@ -1990,7 +2213,13 @@
     const chartCtxMenu = document.getElementById("chartCtxMenu");
     function hideCtxMenu() { chartCtxMenu.hidden = true; }
     document.addEventListener("click", (ev) => { if (!chartCtxMenu.contains(ev.target)) hideCtxMenu(); });
-    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { hideCtxMenu(); document.getElementById("newsModal").hidden = true; } });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        hideCtxMenu();
+        document.getElementById("newsModal").hidden = true;
+        document.getElementById("authModal").hidden = true;
+      }
+    });
 
     chartWrap.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
@@ -2052,8 +2281,296 @@
       return out.toDataURL("image/jpeg", 0.82);
     }
 
+    // --- Auth, Multi-User Management & Community Vote ---
+    function escHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function setAvatarEl(el, user) {
+      if (!el) return;
+      if (user && user.picture) {
+        el.innerHTML = `<img src="${escHtml(user.picture)}" alt="" referrerpolicy="no-referrer" />`;
+      } else if (user && user.name) {
+        el.textContent = user.name.trim().charAt(0).toUpperCase() || "U";
+      } else {
+        el.textContent = "?";
+      }
+    }
+
+    function renderAccountHeader() {
+      const avatar = document.getElementById("accountAvatar");
+      const label = document.getElementById("accountLabel");
+      const u = state.currentUser;
+      if (u) {
+        setAvatarEl(avatar, u);
+        label.textContent = u.name || u.email;
+      } else {
+        setAvatarEl(avatar, null);
+        label.textContent = "Sign in";
+      }
+    }
+
+    function initGoogleSignIn() {
+      const btnWrap = document.getElementById("gSignInBtn");
+      const hint = document.getElementById("gClientHint");
+      if (!state.googleClientId) {
+        btnWrap.innerHTML = "";
+        hint.hidden = false;
+        return;
+      }
+      hint.hidden = true;
+      if (window.google && google.accounts && google.accounts.id) {
+        google.accounts.id.initialize({
+          client_id: state.googleClientId,
+          callback: handleGoogleCredential,
+        });
+        btnWrap.innerHTML = "";
+        google.accounts.id.renderButton(btnWrap, {
+          theme: "outline",
+          size: "large",
+          width: 320,
+          text: "signup_with",
+        });
+      }
+    }
+
+    async function handleGoogleCredential(resp) {
+      const errEl = document.getElementById("authErrorMsg");
+      errEl.hidden = true;
+      try {
+        const res = await fetch("/api/auth/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credential: resp.credential }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Google sign-in failed");
+        state.currentUser = data.user;
+        renderAccountHeader();
+        await Promise.all([loadSyncedState(), loadCommunityVote(chartKey())]);
+        openAuthModal();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.hidden = false;
+      }
+    }
+
+    async function loadAuthMe() {
+      try {
+        const res = await fetch("/api/auth/me");
+        if (!res.ok) return;
+        const d = await res.json();
+        state.currentUser = d.user || null;
+        state.googleClientId = d.google_client_id || "";
+        renderAccountHeader();
+        initGoogleSignIn();
+      } catch {}
+    }
+
+    async function loadUsersList() {
+      const body = document.getElementById("usersListBody");
+      const countEl = document.getElementById("usersCountLabel");
+      if (!state.currentUser) return;
+      try {
+        const res = await fetch("/api/users");
+        if (!res.ok) return;
+        const d = await res.json();
+        const users = d.users || [];
+        countEl.textContent = users.length;
+        const isAdmin = state.currentUser.role === "admin";
+        body.innerHTML = users.map((u) => {
+          const isSelf = u.id === state.currentUser.id;
+          const avatarHtml = u.picture
+            ? `<img src="${escHtml(u.picture)}" alt="" referrerpolicy="no-referrer" />`
+            : escHtml((u.name || "U").charAt(0).toUpperCase());
+          const statusTag = u.status === "disabled" ? `<span class="role-badge" style="background:rgba(217,45,32,0.12);color:var(--red)">disabled</span>` : "";
+          const actions = isAdmin && !isSelf ? `
+            <button class="mini-btn" data-uact="role" data-uid="${escHtml(u.id)}" data-val="${u.role === "admin" ? "member" : "admin"}">${u.role === "admin" ? "Make Member" : "Make Admin"}</button>
+            <button class="mini-btn" data-uact="status" data-uid="${escHtml(u.id)}" data-val="${u.status === "disabled" ? "active" : "disabled"}">${u.status === "disabled" ? "Enable" : "Disable"}</button>
+            <button class="mini-btn danger" data-uact="delete" data-uid="${escHtml(u.id)}">Remove</button>
+          ` : "";
+          return `
+            <div class="user-row">
+              <div class="user-row-info">
+                <span class="user-avatar">${avatarHtml}</span>
+                <div class="user-row-meta">
+                  <span class="user-row-name">${escHtml(u.name)} ${isSelf ? "(You)" : ""}</span>
+                  <span class="user-row-sub">${escHtml(u.email)} · ${escHtml(u.provider)}</span>
+                </div>
+              </div>
+              <div class="user-row-actions">
+                <span class="role-badge">${escHtml(u.role)}</span>
+                ${statusTag}
+                ${actions}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        body.querySelectorAll("[data-uact]").forEach((btn) => {
+          btn.onclick = async () => {
+            const act = btn.dataset.uact;
+            const uid = btn.dataset.uid;
+            const val = btn.dataset.val;
+            const payload = { user_id: uid };
+            if (act === "role") { payload.action = "set_role"; payload.role = val; }
+            else if (act === "status") { payload.action = "set_status"; payload.status = val; }
+            else if (act === "delete") { payload.action = "delete"; }
+            const r = await fetch("/api/users/manage", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            if (r.ok) loadUsersList();
+          };
+        });
+      } catch {}
+    }
+
+    function openAuthModal() {
+      const modal = document.getElementById("authModal");
+      const signedOut = document.getElementById("authSignedOutView");
+      const signedIn = document.getElementById("authSignedInView");
+      const title = document.getElementById("authModalTitle");
+      document.getElementById("authErrorMsg").hidden = true;
+      if (state.currentUser) {
+        title.textContent = "Account & Multi-User Management";
+        signedOut.hidden = true;
+        signedIn.hidden = false;
+        setAvatarEl(document.getElementById("modalUserAvatar"), state.currentUser);
+        document.getElementById("modalUserName").textContent = state.currentUser.name;
+        document.getElementById("modalUserEmail").textContent = state.currentUser.email;
+        document.getElementById("modalUserRole").textContent = state.currentUser.role;
+        const gCfg = document.getElementById("googleConfigSection");
+        gCfg.hidden = state.currentUser.role !== "admin";
+        document.getElementById("googleClientIdInput").value = state.googleClientId || "";
+        document.getElementById("googleCidStatus").hidden = true;
+        loadUsersList();
+      } else {
+        title.textContent = "Sign Up / Sign In";
+        signedOut.hidden = false;
+        signedIn.hidden = true;
+        initGoogleSignIn();
+      }
+      modal.hidden = false;
+    }
+
+    function renderCommunityVote(key = chartKey()) {
+      const summary = state.votesByKey[key] || { take_count: 0, skip_count: 0, total: 0, take_pct: 0, skip_pct: 0, user_vote: null };
+      const takeBtn = document.getElementById("voteTakeBtn");
+      const skipBtn = document.getElementById("voteSkipBtn");
+      const takePct = document.getElementById("voteTakePct");
+      const skipPct = document.getElementById("voteSkipPct");
+      const meta = document.getElementById("voteMeta");
+
+      takeBtn.classList.toggle("active", summary.user_vote === "take");
+      skipBtn.classList.toggle("active", summary.user_vote === "skip");
+
+      if (summary.total > 0) {
+        takePct.textContent = `${summary.take_pct}%`;
+        skipPct.textContent = `${summary.skip_pct}%`;
+        takePct.hidden = false;
+        skipPct.hidden = false;
+        meta.textContent = `${summary.total} ${summary.total === 1 ? "vote" : "votes"}`;
+        meta.hidden = false;
+      } else {
+        takePct.hidden = true;
+        skipPct.hidden = true;
+        meta.hidden = true;
+      }
+    }
+
+    async function loadCommunityVote(key = chartKey()) {
+      try {
+        const res = await fetch(`/api/votes?key=${encodeURIComponent(key)}`);
+        if (!res.ok) return;
+        const summary = await res.json();
+        state.votesByKey[key] = summary;
+        if (key === chartKey()) renderCommunityVote(key);
+      } catch {}
+    }
+
+    async function submitCommunityVote(choice) {
+      if (!state.currentUser) {
+        openAuthModal();
+        return;
+      }
+      const key = chartKey();
+      const current = state.votesByKey[key]?.user_vote || null;
+      const nextVote = current === choice ? null : choice;
+      try {
+        const res = await fetch("/api/votes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, vote: nextVote }),
+        });
+        if (res.status === 401) {
+          openAuthModal();
+          return;
+        }
+        if (!res.ok) return;
+        const summary = await res.json();
+        state.votesByKey[key] = summary;
+        renderCommunityVote(key);
+      } catch {}
+    }
+
+    document.getElementById("accountBtn").addEventListener("click", openAuthModal);
+    document.getElementById("authCloseBtn").addEventListener("click", () => { document.getElementById("authModal").hidden = true; });
+    document.getElementById("refreshUsersBtn").addEventListener("click", loadUsersList);
+    document.getElementById("voteTakeBtn").addEventListener("click", () => submitCommunityVote("take"));
+    document.getElementById("voteSkipBtn").addEventListener("click", () => submitCommunityVote("skip"));
+
+    document.getElementById("localSignupForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const errEl = document.getElementById("authErrorMsg");
+      errEl.hidden = true;
+      const name = document.getElementById("signupNameInput").value.trim();
+      const email = document.getElementById("signupEmailInput").value.trim();
+      try {
+        const res = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Sign-up failed");
+        state.currentUser = data.user;
+        renderAccountHeader();
+        await Promise.all([loadSyncedState(), loadCommunityVote(chartKey())]);
+        openAuthModal();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.hidden = false;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST" });
+      state.currentUser = null;
+      renderAccountHeader();
+      await Promise.all([loadSyncedState(), loadCommunityVote(chartKey())]);
+      openAuthModal();
+    });
+
+    document.getElementById("saveGoogleCidBtn").addEventListener("click", async () => {
+      const cid = document.getElementById("googleClientIdInput").value.trim();
+      const res = await fetch("/api/auth/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ google_client_id: cid }),
+      });
+      if (res.ok) {
+        state.googleClientId = cid;
+        document.getElementById("googleCidStatus").hidden = false;
+        initGoogleSignIn();
+      }
+    });
+
+    setInterval(() => { loadCommunityVote(chartKey()); }, 5000);
+
     applyVisualPrefs();
-    Promise.all([loadHighImpactNews(), loadSyncedState(), runScan(false)]);
+    Promise.all([loadAuthMe(), loadHighImpactNews(), loadSyncedState(), runScan(false), loadCommunityVote(chartKey())]);
   </script>
 </body>
 </html>
