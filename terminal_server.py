@@ -247,6 +247,72 @@ def _get_google_client_id() -> str:
     return str(cfg.get("google_client_id") or "").strip()
 
 
+def _get_google_client_secret() -> str:
+    env_sec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    if env_sec:
+        return env_sec
+    cfg = _load_json_file(AUTH_CONFIG_FILE, {})
+    return str(cfg.get("google_client_secret") or "").strip()
+
+
+def _sign_oauth_state() -> str:
+    payload = f"{secrets.token_urlsafe(16)}.{int(time.time())}".encode("ascii")
+    body = _b64url_encode(payload)
+    sig = hmac.new(_get_auth_secret(), body.encode("ascii"), hashlib.sha256).digest()
+    return f"{body}.{_b64url_encode(sig)}"
+
+
+def _verify_oauth_state(token: str) -> bool:
+    if not token or "." not in token:
+        return False
+    try:
+        body, sig_str = token.split(".", 1)
+        expected = hmac.new(_get_auth_secret(), body.encode("ascii"), hashlib.sha256).digest()
+        if not hmac.compare_digest(expected, _b64url_decode(sig_str)):
+            return False
+        raw = _b64url_decode(body).decode("ascii")
+        _, ts_str = raw.rsplit(".", 1)
+        return (int(time.time()) - int(ts_str)) <= 600
+    except Exception:
+        return False
+
+
+def _exchange_google_code(code: str, redirect_uri: str) -> dict:
+    """Exchange Google OAuth2 authorization code for verified user profile."""
+    cid = _get_google_client_id()
+    csec = _get_google_client_secret()
+    if not cid or not csec:
+        raise ValueError("Google OAuth Client ID and Client Secret are required")
+    body = urllib.parse.urlencode({
+        "code": code,
+        "client_id": cid,
+        "client_secret": csec,
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Mozilla/5.0"},
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        tok_data = json.loads(resp.read().decode("utf-8"))
+    access_token = tok_data.get("access_token")
+    if not access_token:
+        raise ValueError(tok_data.get("error_description") or "Failed to obtain Google access token")
+    u_req = urllib.request.Request(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        headers={"Authorization": f"Bearer {access_token}", "User-Agent": "Mozilla/5.0"},
+    )
+    with urllib.request.urlopen(u_req, timeout=12) as u_resp:
+        info = json.loads(u_resp.read().decode("utf-8"))
+    if not info.get("sub") or not info.get("email"):
+        raise ValueError("Incomplete Google profile")
+    if info.get("email_verified") is False:
+        raise ValueError("Google email is not verified")
+    return info
+
+
 def _b64url_encode(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
@@ -446,14 +512,16 @@ class TerminalHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _current_user(self) -> dict | None:
+    def _get_cookie(self, name: str) -> str | None:
         cookie_hdr = self.headers.get("Cookie", "")
-        token = None
         for part in cookie_hdr.split(";"):
             k, _, v = part.strip().partition("=")
-            if k == SESSION_COOKIE:
-                token = urllib.parse.unquote(v)
-                break
+            if k == name:
+                return urllib.parse.unquote(v)
+        return None
+
+    def _current_user(self) -> dict | None:
+        token = self._get_cookie(SESSION_COOKIE)
         uid = _verify_session(token) if token else None
         if not uid:
             return None
@@ -463,6 +531,20 @@ class TerminalHandler(BaseHTTPRequestHandler):
             if not u or u.get("status") == "disabled":
                 return None
             return _sanitize_user(u)
+
+    def _request_origin(self) -> str:
+        proto = self.headers.get("X-Forwarded-Proto", "http").split(",")[0].strip()
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "127.0.0.1:8765"
+        host = host.split(",")[0].strip()
+        return f"{proto}://{host}"
+
+    def _redirect(self, location: str, set_cookies: list[str] | None = None) -> None:
+        self.send_response(HTTPStatus.FOUND)
+        self.send_header("Location", location)
+        if set_cookies:
+            for c in set_cookies:
+                self.send_header("Set-Cookie", c)
+        self.end_headers()
 
     def _session_cookie_header(self, user_id: str) -> str:
         tok = urllib.parse.quote(_sign_session(user_id), safe="")
@@ -572,11 +654,64 @@ class TerminalHandler(BaseHTTPRequestHandler):
             user = self._current_user()
             with _AUTH_LOCK:
                 users = _load_json_file(USERS_FILE, {})
+            cid = _get_google_client_id()
+            csec = _get_google_client_secret()
             self._send_json({
                 "user": user,
-                "google_client_id": _get_google_client_id(),
+                "google_client_id": cid,
+                "google_oauth_ready": bool(cid and csec),
                 "total_users": len(users),
             })
+            return
+
+        if parsed.path == "/api/auth/google/login":
+            cid = _get_google_client_id()
+            csec = _get_google_client_secret()
+            if not cid or not csec:
+                self._redirect("/?auth_error=" + urllib.parse.quote("Google OAuth Client ID and Secret are not configured"))
+                return
+            state_tok = _sign_oauth_state()
+            redirect_uri = self._request_origin() + "/api/auth/google/callback"
+            params = urllib.parse.urlencode({
+                "client_id": cid,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": "openid email profile",
+                "access_type": "online",
+                "prompt": "select_account",
+                "state": state_tok,
+            })
+            state_cookie = f"fx_oauth_state={urllib.parse.quote(state_tok, safe='')}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600"
+            self._redirect("https://accounts.google.com/o/oauth2/v2/auth?" + params, set_cookies=[state_cookie])
+            return
+
+        if parsed.path == "/api/auth/google/callback":
+            qs = urllib.parse.parse_qs(parsed.query)
+            clear_state = "fx_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+            if qs.get("error"):
+                err_msg = qs.get("error_description", qs.get("error"))[0]
+                self._redirect("/?auth_error=" + urllib.parse.quote(err_msg), set_cookies=[clear_state])
+                return
+            code = qs.get("code", [""])[0]
+            state_param = qs.get("state", [""])[0]
+            state_cookie = self._get_cookie("fx_oauth_state") or ""
+            if not code or not state_param or state_param != state_cookie or not _verify_oauth_state(state_param):
+                self._redirect("/?auth_error=" + urllib.parse.quote("Invalid or expired OAuth state"), set_cookies=[clear_state])
+                return
+            try:
+                redirect_uri = self._request_origin() + "/api/auth/google/callback"
+                info = _exchange_google_code(code, redirect_uri)
+                uid = f"google:{info['sub']}"
+                email = str(info.get("email") or "").strip().lower()
+                name = str(info.get("name") or email.split("@")[0]).strip()
+                picture = str(info.get("picture") or "").strip()
+                saved_user, err = _upsert_user(uid, email, name, picture, "google")
+                if err:
+                    self._redirect("/?auth_error=" + urllib.parse.quote(err), set_cookies=[clear_state])
+                    return
+                self._redirect("/", set_cookies=[clear_state, self._session_cookie_header(saved_user["id"])])
+            except Exception as exc:
+                self._redirect("/?auth_error=" + urllib.parse.quote(str(exc)), set_cookies=[clear_state])
             return
 
         if parsed.path == "/api/users":
@@ -638,22 +773,6 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "user": saved_user}, set_cookies=[self._session_cookie_header(saved_user["id"])])
                 return
 
-            if parsed.path == "/api/auth/signup":
-                data = self._read_json()
-                email = str(data.get("email") or "").strip().lower()
-                name = str(data.get("name") or "").strip()
-                if not email or "@" not in email:
-                    raise ValueError("Valid email is required")
-                if not name:
-                    name = email.split("@")[0]
-                uid = "local:" + hashlib.sha256(email.encode("utf-8")).hexdigest()[:16]
-                saved_user, err = _upsert_user(uid, email, name, "", "local")
-                if err:
-                    self._send_json({"error": err}, HTTPStatus.FORBIDDEN)
-                    return
-                self._send_json({"ok": True, "user": saved_user}, set_cookies=[self._session_cookie_header(saved_user["id"])])
-                return
-
             if parsed.path == "/api/auth/logout":
                 self._send_json({"ok": True}, set_cookies=[self._clear_cookie_header()])
                 return
@@ -665,9 +784,13 @@ class TerminalHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "Admin privileges required"}, HTTPStatus.FORBIDDEN)
                     return
                 data = self._read_json()
+                existing_cfg = _load_json_file(AUTH_CONFIG_FILE, {})
                 cid = str(data.get("google_client_id") or "").strip()
-                _save_json_file(AUTH_CONFIG_FILE, {"google_client_id": cid})
-                self._send_json({"ok": True, "google_client_id": cid})
+                csec = str(data.get("google_client_secret") or "").strip()
+                if not csec and existing_cfg.get("google_client_secret"):
+                    csec = str(existing_cfg.get("google_client_secret"))
+                _save_json_file(AUTH_CONFIG_FILE, {"google_client_id": cid, "google_client_secret": csec})
+                self._send_json({"ok": True, "google_client_id": cid, "google_oauth_ready": bool(cid and csec)})
                 return
 
             if parsed.path == "/api/users/manage":
