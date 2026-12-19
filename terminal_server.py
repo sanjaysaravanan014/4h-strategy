@@ -719,6 +719,9 @@ class TerminalHandler(BaseHTTPRequestHandler):
             if not user:
                 self._send_json({"error": "Authentication required"}, HTTPStatus.UNAUTHORIZED)
                 return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Admin privileges required"}, HTTPStatus.FORBIDDEN)
+                return
             with _AUTH_LOCK:
                 users = _load_json_file(USERS_FILE, {})
             user_list = [_sanitize_user(u) for u in users.values()]

@@ -1056,11 +1056,13 @@
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <strong style="font-size:12.5px">Multi-User Management (<span id="usersCountLabel">0</span>)</strong>
-          <button class="mini-btn" id="refreshUsersBtn" type="button">Refresh</button>
+        <div id="usersManagementSection" style="display:flex;flex-direction:column;gap:6px" hidden>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-size:12.5px">Multi-User Management (<span id="usersCountLabel">0</span>)</strong>
+            <button class="mini-btn" id="refreshUsersBtn" type="button">Refresh</button>
+          </div>
+          <div id="usersListBody" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto"></div>
         </div>
-        <div id="usersListBody" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto"></div>
 
         <div id="googleConfigSection" style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px" hidden>
           <strong style="font-size:12px">Google OAuth 2.0 Credentials (Admin)</strong>
@@ -2388,7 +2390,7 @@
     async function loadUsersList() {
       const body = document.getElementById("usersListBody");
       const countEl = document.getElementById("usersCountLabel");
-      if (!state.currentUser) return;
+      if (!state.currentUser || state.currentUser.role !== "admin") return;
       try {
         const res = await fetch("/api/users");
         if (!res.ok) return;
@@ -2452,18 +2454,27 @@
       const title = document.getElementById("authModalTitle");
       document.getElementById("authErrorMsg").hidden = true;
       if (state.currentUser) {
-        title.textContent = "Account & Multi-User Management";
+        const isAdmin = state.currentUser.role === "admin";
+        title.textContent = isAdmin ? "Account & Multi-User Management" : "Account";
         signedOut.hidden = true;
         signedIn.hidden = false;
         setAvatarEl(document.getElementById("modalUserAvatar"), state.currentUser);
         document.getElementById("modalUserName").textContent = state.currentUser.name;
         document.getElementById("modalUserEmail").textContent = state.currentUser.email;
-        document.getElementById("modalUserRole").textContent = state.currentUser.role;
+        const roleEl = document.getElementById("modalUserRole");
+        roleEl.textContent = state.currentUser.role;
+        roleEl.hidden = !isAdmin;
+        const usersSec = document.getElementById("usersManagementSection");
+        if (usersSec) usersSec.hidden = !isAdmin;
         const gCfg = document.getElementById("googleConfigSection");
-        gCfg.hidden = state.currentUser.role !== "admin";
+        gCfg.hidden = !isAdmin;
         document.getElementById("googleClientIdInput").value = state.googleClientId || "";
         document.getElementById("googleCidStatus").hidden = true;
-        loadUsersList();
+        if (isAdmin) {
+          loadUsersList();
+        } else {
+          document.getElementById("usersListBody").innerHTML = "";
+        }
       } else {
         title.textContent = "Sign Up / Sign In";
         signedOut.hidden = false;
