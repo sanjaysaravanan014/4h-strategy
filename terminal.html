@@ -2729,13 +2729,12 @@
         skipPct.textContent = `${summary.skip_pct}%`;
         takePct.hidden = false;
         skipPct.hidden = false;
-        meta.textContent = `${summary.total} ${summary.total === 1 ? "vote" : "votes"}`;
-        meta.hidden = false;
       } else {
         takePct.hidden = true;
         skipPct.hidden = true;
-        meta.hidden = true;
       }
+      meta.textContent = "";
+      meta.hidden = true;
     }
 
     async function loadCommunityVote(key = chartKey()) {
