@@ -223,6 +223,21 @@ def _save_json_file(path: Path, data) -> None:
 
 SESSION_COOKIE = "fx_session"
 SESSION_TTL_SEC = 30 * 24 * 3600
+DEFAULT_ADMIN_EMAILS = {"sanjay.saravanan014@gmail.com"}
+
+
+def _get_admin_emails() -> set[str]:
+    emails = set(DEFAULT_ADMIN_EMAILS)
+    env_admins = os.environ.get("ADMIN_EMAILS", "").strip()
+    if env_admins:
+        for e in env_admins.split(","):
+            if e.strip():
+                emails.add(e.strip().lower())
+    return emails
+
+
+def _is_permanent_admin(email: str) -> bool:
+    return (email or "").strip().lower() in _get_admin_emails()
 
 
 def _get_auth_secret() -> bytes:
@@ -322,14 +337,25 @@ def _b64url_decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + pad)
 
 
-def _sign_session(user_id: str) -> str:
-    payload = json.dumps({"uid": user_id, "exp": int(time.time()) + SESSION_TTL_SEC}, separators=(",", ":")).encode("utf-8")
+def _sign_session(user: dict | str) -> str:
+    if isinstance(user, dict):
+        data = {
+            "uid": str(user.get("id") or ""),
+            "email": str(user.get("email") or "").strip().lower(),
+            "name": str(user.get("name") or ""),
+            "picture": str(user.get("picture") or ""),
+            "provider": str(user.get("provider") or "google"),
+            "exp": int(time.time()) + SESSION_TTL_SEC,
+        }
+    else:
+        data = {"uid": str(user), "exp": int(time.time()) + SESSION_TTL_SEC}
+    payload = json.dumps(data, separators=(",", ":")).encode("utf-8")
     body = _b64url_encode(payload)
     sig = hmac.new(_get_auth_secret(), body.encode("ascii"), hashlib.sha256).digest()
     return f"{body}.{_b64url_encode(sig)}"
 
 
-def _verify_session(token: str) -> str | None:
+def _verify_session_payload(token: str) -> dict | None:
     if not token or "." not in token:
         return None
     try:
@@ -340,9 +366,16 @@ def _verify_session(token: str) -> str | None:
         payload = json.loads(_b64url_decode(body).decode("utf-8"))
         if int(payload.get("exp", 0)) < int(time.time()):
             return None
-        return str(payload.get("uid") or "") or None
+        if not str(payload.get("uid") or ""):
+            return None
+        return payload
     except Exception:
         return None
+
+
+def _verify_session(token: str) -> str | None:
+    payload = _verify_session_payload(token)
+    return str(payload.get("uid") or "") or None if payload else None
 
 
 def _user_data_paths(user_id: str | None) -> tuple[Path, Path, Path]:
@@ -371,19 +404,24 @@ def _sanitize_user(u: dict) -> dict:
 def _upsert_user(user_id: str, email: str, name: str, picture: str, provider: str) -> tuple[dict, str | None]:
     """Create or update a user record; returns (user_dict, error_message)."""
     now_iso = datetime.now(timezone.utc).isoformat()
+    norm_email = (email or "").strip().lower()
+    is_perm_admin = _is_permanent_admin(norm_email)
     with _AUTH_LOCK:
         users = _load_json_file(USERS_FILE, {})
         existing = users.get(user_id)
-        if not existing and email:
+        if not existing and norm_email:
             for uid, u in users.items():
-                if str(u.get("email") or "").lower() == email.lower():
+                if str(u.get("email") or "").lower() == norm_email:
                     existing = u
                     user_id = uid
                     break
         if existing:
-            if existing.get("status") == "disabled":
+            if not is_perm_admin and existing.get("status") == "disabled":
                 return {}, "Account is disabled by an administrator"
-            existing["name"] = name or existing.get("name") or email.split("@")[0]
+            if is_perm_admin:
+                existing["role"] = "admin"
+                existing["status"] = "active"
+            existing["name"] = name or existing.get("name") or norm_email.split("@")[0]
             if picture:
                 existing["picture"] = picture
             if provider == "google":
@@ -393,11 +431,11 @@ def _upsert_user(user_id: str, email: str, name: str, picture: str, provider: st
             _save_json_file(USERS_FILE, users)
             return _sanitize_user(existing), None
 
-        role = "admin" if len(users) == 0 else "member"
+        role = "admin" if is_perm_admin else "member"
         record = {
             "id": user_id,
-            "email": email,
-            "name": name or email.split("@")[0],
+            "email": norm_email,
+            "name": name or norm_email.split("@")[0],
             "picture": picture,
             "provider": provider,
             "role": role,
@@ -522,13 +560,47 @@ class TerminalHandler(BaseHTTPRequestHandler):
 
     def _current_user(self) -> dict | None:
         token = self._get_cookie(SESSION_COOKIE)
-        uid = _verify_session(token) if token else None
+        payload = _verify_session_payload(token) if token else None
+        if not payload:
+            return None
+        uid = str(payload.get("uid") or "")
         if not uid:
             return None
         with _AUTH_LOCK:
             users = _load_json_file(USERS_FILE, {})
             u = users.get(uid)
-            if not u or u.get("status") == "disabled":
+            if not u:
+                email = str(payload.get("email") or "").strip().lower()
+                if not email:
+                    return None
+                now_iso = datetime.now(timezone.utc).isoformat()
+                u = {
+                    "id": uid,
+                    "email": email,
+                    "name": str(payload.get("name") or email.split("@")[0]),
+                    "picture": str(payload.get("picture") or ""),
+                    "provider": str(payload.get("provider") or "google"),
+                    "role": "admin" if _is_permanent_admin(email) else "member",
+                    "status": "active",
+                    "created_at": now_iso,
+                    "last_seen": now_iso,
+                }
+                users[uid] = u
+                _save_json_file(USERS_FILE, users)
+                return _sanitize_user(u)
+            is_perm_admin = _is_permanent_admin(str(u.get("email") or ""))
+            if is_perm_admin:
+                changed = False
+                if u.get("role") != "admin":
+                    u["role"] = "admin"
+                    changed = True
+                if u.get("status") != "active":
+                    u["status"] = "active"
+                    changed = True
+                if changed:
+                    users[uid] = u
+                    _save_json_file(USERS_FILE, users)
+            elif u.get("status") == "disabled":
                 return None
             return _sanitize_user(u)
 
@@ -546,8 +618,8 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", c)
         self.end_headers()
 
-    def _session_cookie_header(self, user_id: str) -> str:
-        tok = urllib.parse.quote(_sign_session(user_id), safe="")
+    def _session_cookie_header(self, user: dict | str) -> str:
+        tok = urllib.parse.quote(_sign_session(user), safe="")
         return f"{SESSION_COOKIE}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SEC}"
 
     def _clear_cookie_header(self) -> str:
@@ -709,7 +781,7 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 if err:
                     self._redirect("/?auth_error=" + urllib.parse.quote(err), set_cookies=[clear_state])
                     return
-                self._redirect("/", set_cookies=[clear_state, self._session_cookie_header(saved_user["id"])])
+                self._redirect("/", set_cookies=[clear_state, self._session_cookie_header(saved_user)])
             except Exception as exc:
                 self._redirect("/?auth_error=" + urllib.parse.quote(str(exc)), set_cookies=[clear_state])
             return
@@ -773,7 +845,7 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 if err:
                     self._send_json({"error": err}, HTTPStatus.FORBIDDEN)
                     return
-                self._send_json({"ok": True, "user": saved_user}, set_cookies=[self._session_cookie_header(saved_user["id"])])
+                self._send_json({"ok": True, "user": saved_user}, set_cookies=[self._session_cookie_header(saved_user)])
                 return
 
             if parsed.path == "/api/auth/logout":
@@ -809,21 +881,29 @@ class TerminalHandler(BaseHTTPRequestHandler):
                     users = _load_json_file(USERS_FILE, {})
                     if target_id not in users:
                         raise ValueError("User not found")
+                    target = users[target_id]
+                    target_is_perm_admin = _is_permanent_admin(str(target.get("email") or ""))
                     if action == "set_role":
                         new_role = str(data.get("role") or "")
                         if new_role not in ("admin", "member"):
                             raise ValueError("Invalid role")
+                        if target_is_perm_admin and new_role != "admin":
+                            raise ValueError("Cannot demote permanent admin")
                         if target_id == user["id"] and new_role != "admin":
                             raise ValueError("Cannot demote yourself")
-                        users[target_id]["role"] = new_role
+                        target["role"] = new_role
                     elif action == "set_status":
                         new_status = str(data.get("status") or "")
                         if new_status not in ("active", "disabled"):
                             raise ValueError("Invalid status")
+                        if target_is_perm_admin and new_status == "disabled":
+                            raise ValueError("Cannot disable permanent admin")
                         if target_id == user["id"] and new_status == "disabled":
                             raise ValueError("Cannot disable yourself")
-                        users[target_id]["status"] = new_status
+                        target["status"] = new_status
                     elif action == "delete":
+                        if target_is_perm_admin:
+                            raise ValueError("Cannot delete permanent admin")
                         if target_id == user["id"]:
                             raise ValueError("Cannot delete yourself")
                         users.pop(target_id, None)
