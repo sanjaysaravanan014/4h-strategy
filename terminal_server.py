@@ -660,6 +660,28 @@ def _maybe_trigger_discord_alert(summary: dict, setup: dict | None, image_b64: s
     return True
 
 
+def _gsheet_webhook_url() -> str:
+    return _load_env_var("GOOGLE_SHEETS_WEBHOOK_URL")
+
+
+def _gsheet_post(payload: dict) -> None:
+    url = _gsheet_webhook_url()
+    if not url:
+        return
+    try:
+        body = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "application/json", "User-Agent": "4h-strategy-terminal/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15):
+            pass
+    except Exception:
+        pass
+
+
 def _compute_vote_summary(key: str, key_votes: dict, current_uid: str | None) -> dict:
     take_count = 0
     skip_count = 0
@@ -1241,6 +1263,22 @@ class TerminalHandler(BaseHTTPRequestHandler):
                         entries = []
                     entries.insert(0, record)
                     _save_json_file(JOURNAL_FILE, entries[:300])
+                if _gsheet_webhook_url():
+                    threading.Thread(
+                        target=_gsheet_post,
+                        args=({
+                            "action": "add",
+                            "id": record["id"],
+                            "date": record["date"],
+                            "pair": record["pair"],
+                            "tf": record["tf"],
+                            "direction": record["direction"],
+                            "r_multiple": record["r_multiple"],
+                            "outcome": record["outcome"],
+                            "notes": record["notes"],
+                        },),
+                        daemon=True,
+                    ).start()
                 self._send_json({"ok": True, "entry": record, "entries": entries[:300]})
                 return
 
@@ -1255,6 +1293,12 @@ class TerminalHandler(BaseHTTPRequestHandler):
                         entries = []
                     entries = [e for e in entries if str(e.get("id") or "") != entry_id]
                     _save_json_file(JOURNAL_FILE, entries)
+                if _gsheet_webhook_url():
+                    threading.Thread(
+                        target=_gsheet_post,
+                        args=({"action": "delete", "id": entry_id},),
+                        daemon=True,
+                    ).start()
                 self._send_json({"ok": True, "entries": entries})
                 return
 
