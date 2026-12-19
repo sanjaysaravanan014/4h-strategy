@@ -35,6 +35,8 @@ DRAWINGS_FILE = ROOT / "data" / "user_drawings.json"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
 USERS_FILE = ROOT / "data" / "users.json"
 VOTES_FILE = ROOT / "data" / "community_votes.json"
+DISCORD_SENT_FILE = ROOT / "data" / "discord_sent.json"
+DISCORD_COOLDOWN_SEC = 12 * 3600
 AUTH_CONFIG_FILE = ROOT / "data" / "auth_config.json"
 AUTH_SECRET_FILE = ROOT / "data" / "auth_secret.key"
 USER_DATA_DIR = ROOT / "data" / "users"
@@ -49,6 +51,7 @@ _FLAGGED_LOCK = threading.Lock()
 _DRAWINGS_LOCK = threading.Lock()
 _AUTH_LOCK = threading.Lock()
 _VOTES_LOCK = threading.Lock()
+_DISCORD_LOCK = threading.Lock()
 
 CACHE_TTL_SEC = 10.0
 
@@ -528,6 +531,130 @@ def _rate_chart_with_gemini(image_b64: str, setup: dict | None, pair: str, tf: s
         except Exception as exc:
             last_err = exc
     raise RuntimeError(f"Gemini Vision failed: {last_err}")
+
+
+def _get_discord_webhook_urls() -> list[str]:
+    urls: list[str] = []
+    for var in ("DISCORD_WEBHOOK_URL", "DISCORD_WEBHOOK_URL_2"):
+        val = _load_env_var(var)
+        if val and val not in urls:
+            urls.append(val)
+    extra = _load_env_var("DISCORD_WEBHOOK_URLS")
+    if extra:
+        for part in extra.split(","):
+            u = part.strip()
+            if u and u not in urls:
+                urls.append(u)
+    return urls
+
+
+def _build_multipart_discord(payload_json: dict, img_bytes: bytes | None, filename: str = "chart.jpg") -> tuple[bytes, str]:
+    boundary = f"----FxTerm{secrets.token_hex(12)}"
+    parts: list[bytes] = []
+    parts.append(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="payload_json"\r\n'
+        f"Content-Type: application/json\r\n\r\n"
+        f"{json.dumps(payload_json)}\r\n".encode("utf-8")
+    )
+    if img_bytes:
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="files[0]"; filename="{filename}"\r\n'
+            f"Content-Type: image/jpeg\r\n\r\n".encode("utf-8")
+            + img_bytes
+            + b"\r\n"
+        )
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _send_discord_vote_alert(summary: dict, setup: dict | None, image_b64: str) -> None:
+    urls = _get_discord_webhook_urls()
+    if not urls:
+        return
+    key = str(summary.get("key") or "")
+    pair, _, tf = key.partition("|")
+    take_n = int(summary.get("take_count") or 0)
+    skip_n = int(summary.get("skip_count") or 0)
+    total = int(summary.get("total") or 0)
+    take_pct = summary.get("take_pct", 0)
+    skip_pct = summary.get("skip_pct", 0)
+
+    lines = [
+        f"**4H Strategy Community Alert — `{pair}` ({tf})**",
+        f"Votes: **Take {take_pct}%** ({take_n}) · Skip {skip_pct}% ({skip_n}) · Total: {total}",
+    ]
+    if isinstance(setup, dict) and setup:
+        direction = setup.get("direction", "")
+        if direction:
+            lines.append(f"Direction: **{direction}**")
+        entry = setup.get("entry_081")
+        sl = setup.get("sl_100")
+        tp = setup.get("tp_000")
+        if entry is not None and sl is not None and tp is not None:
+            lines.append(f"Entry (0.75): `{entry}` | SL: `{sl}` | TP: `{tp}`")
+        fvg = setup.get("fvg_zone")
+        if fvg:
+            lines.append(f"FVG: `{fvg}`")
+
+    payload_json: dict = {"content": "\n".join(lines)}
+    img_bytes: bytes | None = None
+    filename = "chart.jpg"
+    if image_b64:
+        try:
+            header, _, b64_part = image_b64.partition(",")
+            raw_b64 = b64_part if b64_part else header
+            if "image/png" in header:
+                filename = "chart.png"
+            img_bytes = base64.b64decode(raw_b64)
+            payload_json["embeds"] = [{
+                "title": f"{pair} ({tf}) — {take_n} Take Votes",
+                "image": {"url": f"attachment://{filename}"},
+            }]
+        except Exception:
+            img_bytes = None
+
+    body, content_type = _build_multipart_discord(payload_json, img_bytes, filename)
+    for url in urls:
+        try:
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": content_type, "User-Agent": "4h-strategy-terminal/1.0"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15):
+                pass
+        except Exception:
+            continue
+
+
+def _maybe_trigger_discord_alert(summary: dict, setup: dict | None, image_b64: str) -> bool:
+    urls = _get_discord_webhook_urls()
+    if not urls:
+        return False
+    try:
+        min_votes = max(1, int(_load_env_var("DISCORD_MIN_VOTES") or "2"))
+    except ValueError:
+        min_votes = 2
+    if int(summary.get("take_count") or 0) < min_votes:
+        return False
+    key = str(summary.get("key") or "")
+    now = time.time()
+    with _DISCORD_LOCK:
+        sent = _load_json_file(DISCORD_SENT_FILE, {})
+        last_ts = float(sent.get(key) or 0.0)
+        if last_ts and (now - last_ts) < DISCORD_COOLDOWN_SEC:
+            return False
+        sent[key] = now
+        _save_json_file(DISCORD_SENT_FILE, sent)
+    threading.Thread(
+        target=_send_discord_vote_alert,
+        args=(dict(summary), setup, image_b64),
+        daemon=True,
+    ).start()
+    return True
 
 
 def _compute_vote_summary(key: str, key_votes: dict, current_uid: str | None) -> dict:
@@ -1045,6 +1172,12 @@ class TerminalHandler(BaseHTTPRequestHandler):
                         all_votes.pop(key, None)
                     _save_json_file(VOTES_FILE, all_votes)
                     summary = _compute_vote_summary(key, key_votes, user["id"])
+                image_b64 = str(data.get("image_b64") or "")
+                setup_data = data.get("setup") if isinstance(data.get("setup"), dict) else None
+                alerted = False
+                if next_is_take := (vote == "take"):
+                    alerted = _maybe_trigger_discord_alert(summary, setup_data, image_b64)
+                summary["discord_alert_triggered"] = alerted
                 self._send_json(summary)
                 return
 

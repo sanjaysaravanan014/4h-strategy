@@ -2755,11 +2755,16 @@
       const key = chartKey();
       const current = state.votesByKey[key]?.user_vote || null;
       const nextVote = current === choice ? null : choice;
+      const payload = { key, vote: nextVote };
+      if (nextVote === "take") {
+        payload.setup = state.activeSetup || null;
+        try { payload.image_b64 = captureChartImageB64(); } catch {}
+      }
       try {
         const res = await fetch("/api/votes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key, vote: nextVote }),
+          body: JSON.stringify(payload),
         });
         if (res.status === 401) {
           state.currentUser = null;
