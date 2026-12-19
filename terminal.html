@@ -207,47 +207,129 @@
       flex-direction: column;
       gap: 8px;
     }
-    .jrn-grid {
+    .fc-filter-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .fc-filter-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .fc-filter-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .jrn-form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .jrn-row-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .jrn-row-2 {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .jrn-row-4, .jrn-row-2 { grid-template-columns: 1fr; }
+    }
+    .jrn-lbl {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
     }
     .jrn-input {
       width: 100%;
-      padding: 7px 10px;
-      border-radius: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      background: var(--bg);
+      background: var(--surface);
       color: var(--text);
-      font-size: 12px;
+      font-size: 12.5px;
       font-family: inherit;
     }
-    .jrn-entry {
+    .jrn-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .jrn-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .jrn-cards-grid { grid-template-columns: 1fr; }
+    }
+    .jrn-card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      background: var(--bg);
+      border-radius: 14px;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      position: relative;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
-    .jrn-badge {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      text-transform: uppercase;
+    .jrn-card:hover {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     }
-    .jrn-thumb {
+    .jrn-card-img {
       width: 100%;
-      max-height: 220px;
-      object-fit: contain;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      background: var(--bg);
+      display: block;
       cursor: pointer;
+    }
+    .jrn-card-foot {
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      border-top: 1px solid var(--border);
+    }
+    .jrn-card-del {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--red);
+      border-radius: 999px;
+      width: 24px;
+      height: 24px;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .jrn-card:hover .jrn-card-del {
+      opacity: 1;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
@@ -3124,43 +3206,68 @@
     </button>
   </nav>
 
-  <!-- Shared Anonymous Journal Modal -->
+  <!-- Shared Anonymous Flashcard Journal Modal -->
   <div class="fc-backdrop" id="journalModal" hidden style="z-index:99">
-    <div class="fc-modal" style="width:min(680px,95vw);max-height:90vh">
-      <div class="fc-topbar">
-        <strong style="font-size:14px">Trade Journal</strong>
-        <button class="pill-btn" id="journalCloseBtn" type="button" style="padding:3px 9px">×</button>
-      </div>
-      <div class="fc-body" style="gap:12px;overflow-y:auto">
-        <form id="journalForm" style="display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border)">
-          <div class="jrn-grid">
-            <input class="jrn-input" id="jrnPair" type="text" placeholder="Pair (e.g. EUR/USD)" required />
-            <select class="jrn-input" id="jrnTf">
-              <option value="4h">4h</option>
-              <option value="1h">1h</option>
-            </select>
-            <select class="jrn-input" id="jrnDir">
-              <option value="Long">Long</option>
-              <option value="Short">Short</option>
-            </select>
-            <select class="jrn-input" id="jrnOutcome">
-              <option value="Pending">Pending</option>
-              <option value="Win">Win</option>
-              <option value="Loss">Loss</option>
-              <option value="Breakeven">Breakeven</option>
-            </select>
-            <input class="jrn-input" id="jrnEntry" type="text" placeholder="Entry price (optional)" />
-            <input class="jrn-input" id="jrnR" type="text" placeholder="R multiple (e.g. +2.5R)" />
-            <input class="jrn-input" id="jrnDate" type="date" style="grid-column:span 2" />
+    <div class="fc-modal" style="width:min(1180px,96vw);max-height:92vh;background:var(--bg)">
+      <div class="fc-topbar" style="background:var(--surface);gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <strong style="font-size:15px">Journal</strong>
+          <span id="jrnCountLabel" style="font-size:12px;color:var(--muted)">0 / 0 cards</span>
+          <div class="fc-filter-group" role="group" aria-label="Filter flashcards">
+            <button class="fc-filter-btn active" type="button" data-jfilter="ALL">All</button>
+            <button class="fc-filter-btn" type="button" data-jfilter="TP">TP</button>
+            <button class="fc-filter-btn" type="button" data-jfilter="SL">SL</button>
+            <button class="fc-filter-btn" type="button" data-jfilter="BE">BE</button>
           </div>
-          <textarea class="jrn-input" id="jrnNotes" rows="2" placeholder="Setup notes, confluence, mistakes..."></textarea>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-            <button class="pill-btn" id="jrnCaptureBtn" type="button">Attach Chart Screenshot</button>
-            <span id="jrnShotStatus" style="font-size:11px;color:var(--muted)">No screenshot attached</span>
-            <button class="pill-btn solid" id="jrnSubmitBtn" type="submit" style="margin-left:auto">Add Trade</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="pill-btn" id="jrnSnapLiveBtn" type="button">Snap Live Chart</button>
+          <button class="pill-btn solid" id="jrnAddToggleBtn" type="button">+ Add Chart</button>
+          <button class="pill-btn" id="journalCloseBtn" type="button" style="padding:4px 10px;border-radius:999px">×</button>
+        </div>
+      </div>
+      <div class="fc-body" style="gap:14px;overflow-y:auto;padding:16px">
+        <form id="journalForm" class="jrn-form-card" hidden>
+          <div class="jrn-row-4">
+            <div>
+              <label class="jrn-lbl" for="jrnPair">Pair</label>
+              <input class="jrn-input" id="jrnPair" type="text" placeholder="EURCHF" required />
+            </div>
+            <div>
+              <label class="jrn-lbl" for="jrnDir">Direction</label>
+              <select class="jrn-input" id="jrnDir">
+                <option value="Short">Short</option>
+                <option value="Long">Long</option>
+              </select>
+            </div>
+            <div>
+              <label class="jrn-lbl" for="jrnR">Result (e.g. +2.87R, -1.00R, BE)</label>
+              <input class="jrn-input" id="jrnR" type="text" placeholder="+2.87R" />
+            </div>
+            <div>
+              <label class="jrn-lbl" for="jrnDate">Date Label</label>
+              <input class="jrn-input" id="jrnDate" type="text" placeholder="19 Dec 2026" />
+            </div>
+          </div>
+          <div class="jrn-row-2">
+            <div>
+              <label class="jrn-lbl" for="jrnFile">Chart Image (Upload or Paste Ctrl+V)</label>
+              <input class="jrn-input" id="jrnFile" type="file" accept="image/*" style="padding:5px 8px" />
+            </div>
+            <div>
+              <label class="jrn-lbl" for="jrnNotes">Notes (Optional)</label>
+              <input class="jrn-input" id="jrnNotes" type="text" placeholder="Clean LQ sweep + 4H confluence..." />
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:2px">
+            <span id="jrnShotStatus" style="font-size:11.5px;color:var(--muted)"></span>
+            <div style="display:flex;gap:8px">
+              <button class="pill-btn" id="jrnCancelBtn" type="button">Cancel</button>
+              <button class="pill-btn solid" id="jrnSubmitBtn" type="submit">Save Flashcard</button>
+            </div>
           </div>
         </form>
-        <div id="journalList" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div id="journalList" class="jrn-cards-grid"></div>
       </div>
     </div>
   </div>
@@ -3281,37 +3388,62 @@
         if (typeof openNewsModal === "function") openNewsModal();
       };
 
-      // Shared anonymous Journal (anyone can add, no names shown or stored)
+      // Shared anonymous Flashcard Journal (anyone can add, no names shown or stored)
       const jModal = document.getElementById("journalModal");
       const jList = document.getElementById("journalList");
       const jForm = document.getElementById("journalForm");
+      const jCountLbl = document.getElementById("jrnCountLabel");
       const jShotStatus = document.getElementById("jrnShotStatus");
+      let jEntries = [];
+      let jFilter = "ALL";
       let jShotB64 = "";
 
-      function renderJournal(entries) {
-        if (!Array.isArray(entries) || !entries.length) {
-          jList.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px">No journal trades yet. Anyone can add one above.</div>`;
+      function classifyResult(entry) {
+        const r = String(entry.r_multiple || "").trim().toUpperCase();
+        const o = String(entry.outcome || "").trim().toUpperCase();
+        if (r.startsWith("+") || o === "WIN" || r === "TP") return "TP";
+        if (r.startsWith("-") || o === "LOSS" || r === "SL") return "SL";
+        if (r === "BE" || r.includes("BREAKEVEN") || o === "BREAKEVEN") return "BE";
+        return "OTHER";
+      }
+
+      function formatNowDateLabel() {
+        const d = new Date();
+        const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];
+        const hh = String(d.getUTCHours()).padStart(2, "0");
+        const mm = String(d.getUTCMinutes()).padStart(2, "0");
+        return `${d.getUTCDate()} ${mon} ${d.getUTCFullYear()} · ${hh}:${mm} UTC`;
+      }
+
+      function renderJournal() {
+        const all = Array.isArray(jEntries) ? jEntries : [];
+        const shown = jFilter === "ALL" ? all : all.filter((e) => classifyResult(e) === jFilter);
+        jCountLbl.textContent = `${shown.length} / ${all.length} cards`;
+        if (!shown.length) {
+          jList.innerHTML = `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);text-align:center;padding:28px 12px">No flashcards yet${jFilter !== "ALL" ? ` for ${jFilter}` : ""}. Click <strong>Snap Live Chart</strong> or <strong>+ Add Chart</strong> above.</div>`;
           return;
         }
-        jList.innerHTML = entries.map((e) => `
-          <div class="jrn-entry">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <strong style="font-size:13px">${escHtml(e.pair)} · ${escHtml(e.tf || "")}</strong>
-                <span class="jrn-badge">${escHtml(e.direction || "")}</span>
-                <span class="jrn-badge" style="color:${e.outcome === "Win" ? "var(--green)" : e.outcome === "Loss" ? "var(--red)" : "var(--text)"}">${escHtml(e.outcome || "Pending")}</span>
-                ${e.r_multiple ? `<span style="font-size:11px;font-weight:600">${escHtml(e.r_multiple)}</span>` : ""}
-              </div>
-              <div style="display:flex;align-items:center;gap:6px">
-                <span style="font-size:10.5px;color:var(--muted)">${escHtml(e.date || "")}</span>
-                <button class="mini-btn" type="button" data-jdel="${escHtml(e.id)}" style="color:var(--red)">Delete</button>
+        jList.innerHTML = shown.map((e) => {
+          const cat = classifyResult(e);
+          const rText = e.r_multiple || (cat === "OTHER" ? "—" : cat);
+          const rColor = cat === "TP" ? "var(--green)" : cat === "SL" ? "var(--red)" : "var(--muted)";
+          const cleanPair = String(e.pair || "").replace("/", "");
+          return `
+            <div class="jrn-card" title="${escHtml(e.notes || "")}">
+              <button class="jrn-card-del" type="button" data-jdel="${escHtml(e.id)}" title="Delete card">×</button>
+              ${e.image_b64
+                ? `<img class="jrn-card-img" src="${e.image_b64}" alt="${escHtml(cleanPair)}" onclick="window.open(this.src, '_blank')" />`
+                : `<div class="jrn-card-img" style="display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px">No chart image</div>`}
+              <div class="jrn-card-foot">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                  <strong>${escHtml(cleanPair)} ${escHtml(e.direction || "")}</strong>
+                  ${e.date ? `<span style="color:var(--muted)"> · ${escHtml(e.date)}</span>` : ""}
+                </span>
+                <span style="font-weight:700;color:${rColor};flex-shrink:0">${escHtml(rText)}</span>
               </div>
             </div>
-            ${e.entry ? `<div style="font-size:11px;color:var(--muted)">Entry: ${escHtml(e.entry)}</div>` : ""}
-            ${e.notes ? `<div style="font-size:12px;white-space:pre-wrap">${escHtml(e.notes)}</div>` : ""}
-            ${e.image_b64 ? `<img class="jrn-thumb" src="${e.image_b64}" alt="${escHtml(e.pair)}" onclick="window.open(this.src, '_blank')" />` : ""}
-          </div>
-        `).join("");
+          `;
+        }).join("");
         jList.querySelectorAll("[data-jdel]").forEach((btn) => {
           btn.onclick = async () => {
             const id = btn.dataset.jdel;
@@ -3322,7 +3454,8 @@
             });
             if (res.ok) {
               const d = await res.json();
-              renderJournal(d.entries || []);
+              jEntries = d.entries || [];
+              renderJournal();
             }
           };
         });
@@ -3333,61 +3466,107 @@
           const res = await fetch("/api/journal");
           if (!res.ok) return;
           const d = await res.json();
-          renderJournal(d.entries || []);
+          jEntries = d.entries || [];
+          renderJournal();
         } catch {}
+      }
+
+      function showAddForm(prefillSnap = false) {
+        document.getElementById("jrnPair").value = String(state.pair || "EUR/USD").replace("/", "");
+        document.getElementById("jrnDir").value = state.activeSetup?.direction === "Long" ? "Long" : "Short";
+        document.getElementById("jrnDate").value = formatNowDateLabel();
+        if (prefillSnap) {
+          try {
+            jShotB64 = captureChartImageB64();
+            jShotStatus.textContent = `Live chart captured (${state.pair} · ${state.tf})`;
+          } catch {
+            jShotB64 = "";
+            jShotStatus.textContent = "Could not capture live chart";
+          }
+        } else {
+          jShotB64 = "";
+          jShotStatus.textContent = "";
+        }
+        jForm.hidden = false;
       }
 
       function openJournal() {
         closeMenu();
-        document.getElementById("jrnPair").value = state.pair || "EUR/USD";
-        document.getElementById("jrnTf").value = (state.tf === "1h" || state.tf === "4h") ? state.tf : "4h";
-        document.getElementById("jrnDir").value = state.activeSetup?.direction === "Short" ? "Short" : "Long";
-        document.getElementById("jrnDate").value = new Date().toISOString().slice(0, 10);
-        jShotB64 = "";
-        jShotStatus.textContent = "No screenshot attached";
         jModal.hidden = false;
         loadJournal();
       }
 
+      document.querySelectorAll("[data-jfilter]").forEach((btn) => {
+        btn.onclick = () => {
+          jFilter = btn.dataset.jfilter;
+          document.querySelectorAll("[data-jfilter]").forEach((b) => b.classList.toggle("active", b === btn));
+          renderJournal();
+        };
+      });
+
       document.getElementById("leftMenuJournalBtn").onclick = openJournal;
       document.getElementById("journalCloseBtn").onclick = () => { jModal.hidden = true; };
       jModal.addEventListener("click", (e) => { if (e.target === jModal) jModal.hidden = true; });
-      document.getElementById("jrnCaptureBtn").onclick = () => {
-        try {
-          jShotB64 = captureChartImageB64();
-          jShotStatus.textContent = `Screenshot attached (${state.pair} · ${state.tf})`;
-        } catch {
-          jShotStatus.textContent = "Could not capture screenshot";
+      document.getElementById("jrnAddToggleBtn").onclick = () => showAddForm(false);
+      document.getElementById("jrnSnapLiveBtn").onclick = () => showAddForm(true);
+      document.getElementById("jrnCancelBtn").onclick = () => { jForm.hidden = true; jShotB64 = ""; jShotStatus.textContent = ""; };
+
+      document.getElementById("jrnFile").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { jShotB64 = String(reader.result || ""); jShotStatus.textContent = `Image loaded: ${f.name}`; };
+        reader.readAsDataURL(f);
+      });
+
+      document.addEventListener("paste", (e) => {
+        if (jModal.hidden || jForm.hidden) return;
+        const items = e.clipboardData?.items || [];
+        for (const it of items) {
+          if (it.type && it.type.startsWith("image/")) {
+            const f = it.getAsFile();
+            if (!f) continue;
+            const reader = new FileReader();
+            reader.onload = () => { jShotB64 = String(reader.result || ""); jShotStatus.textContent = "Image pasted from clipboard!"; };
+            reader.readAsDataURL(f);
+            break;
+          }
         }
-      };
+      });
+
       jForm.onsubmit = async (e) => {
         e.preventDefault();
         const btn = document.getElementById("jrnSubmitBtn");
         btn.disabled = true;
+        const rRaw = document.getElementById("jrnR").value.trim();
+        let outcome = "Pending";
+        if (rRaw.startsWith("+") || rRaw.toUpperCase() === "TP") outcome = "Win";
+        else if (rRaw.startsWith("-") || rRaw.toUpperCase() === "SL") outcome = "Loss";
+        else if (rRaw.toUpperCase() === "BE" || rRaw.toUpperCase().includes("BREAKEVEN")) outcome = "Breakeven";
         try {
           const res = await fetch("/api/journal", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               pair: document.getElementById("jrnPair").value.trim(),
-              tf: document.getElementById("jrnTf").value,
+              tf: state.tf || "4h",
               direction: document.getElementById("jrnDir").value,
-              outcome: document.getElementById("jrnOutcome").value,
-              entry: document.getElementById("jrnEntry").value.trim(),
-              r_multiple: document.getElementById("jrnR").value.trim(),
-              date: document.getElementById("jrnDate").value,
+              outcome,
+              r_multiple: rRaw,
+              date: document.getElementById("jrnDate").value.trim() || formatNowDateLabel(),
               notes: document.getElementById("jrnNotes").value.trim(),
               image_b64: jShotB64,
             }),
           });
           if (res.ok) {
             const d = await res.json();
-            renderJournal(d.entries || []);
-            document.getElementById("jrnNotes").value = "";
-            document.getElementById("jrnEntry").value = "";
+            jEntries = d.entries || [];
+            renderJournal();
             document.getElementById("jrnR").value = "";
+            document.getElementById("jrnNotes").value = "";
+            document.getElementById("jrnFile").value = "";
             jShotB64 = "";
-            jShotStatus.textContent = "No screenshot attached";
+            jShotStatus.textContent = "Saved!";
           }
         } finally {
           btn.disabled = false;
