@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +36,7 @@ NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
 USERS_FILE = ROOT / "data" / "users.json"
 VOTES_FILE = ROOT / "data" / "community_votes.json"
 DISCORD_SENT_FILE = ROOT / "data" / "discord_sent.json"
+DISCORD_NEWS_SENT_FILE = ROOT / "data" / "discord_news_sent.json"
 DISCORD_COOLDOWN_SEC = 12 * 3600
 AUTH_CONFIG_FILE = ROOT / "data" / "auth_config.json"
 AUTH_SECRET_FILE = ROOT / "data" / "auth_secret.key"
@@ -1228,10 +1229,124 @@ def prewarm_cache() -> None:
             pool.submit(_bg_refresh, pair, "1h")
 
 
+def _send_discord_text(content: str) -> None:
+    urls = _get_discord_webhook_urls()
+    if not urls or not content:
+        return
+    body = json.dumps({"content": content}).encode("utf-8")
+    for url in urls:
+        try:
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": "application/json", "User-Agent": "4h-strategy-terminal/1.0"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15):
+                pass
+        except Exception:
+            continue
+
+
+def _news_tz() -> timezone:
+    try:
+        offset_min = int(_load_env_var("NEWS_TZ_OFFSET_MIN") or "330")
+    except ValueError:
+        offset_min = 330
+    return timezone(timedelta(minutes=offset_min))
+
+
+def _check_and_send_news_alerts() -> None:
+    if not _get_discord_webhook_urls():
+        return
+    tz = _news_tz()
+    now_utc = datetime.now(timezone.utc)
+    now_local = now_utc.astimezone(tz)
+    now_ms = int(now_utc.timestamp() * 1000)
+    today_str = now_local.strftime("%Y-%m-%d")
+
+    events = _get_high_impact_news() or []
+
+    with _DISCORD_LOCK:
+        state = _load_json_file(DISCORD_NEWS_SENT_FILE, {})
+        if not isinstance(state, dict):
+            state = {}
+        changed = False
+
+        # 1) Daily morning digest at 7:00 AM local time (IST by default)
+        if now_local.hour == 7 and now_local.minute < 15 and state.get("daily_date") != today_str:
+            todays: list[tuple[int, str, str, str]] = []
+            for ev in events:
+                ts_ms = int(ev.get("ts_ms") or 0)
+                if not ts_ms:
+                    continue
+                ev_dt = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).astimezone(tz)
+                if ev_dt.strftime("%Y-%m-%d") == today_str:
+                    todays.append((
+                        ts_ms,
+                        ev_dt.strftime("%I:%M %p"),
+                        str(ev.get("country") or "").upper(),
+                        str(ev.get("title") or "").strip(),
+                    ))
+            todays.sort(key=lambda x: x[0])
+            header = f"**Daily High-Impact News — {now_local.strftime('%a, %d %b %Y')} (7:00 AM IST)**"
+            if todays:
+                rows = [f"• `{t}` — **{c}** · {title}" for _, t, c, title in todays]
+                msg = header + "\n" + "\n".join(rows)
+            else:
+                msg = header + "\nNo High-Impact news scheduled for today."
+            _send_discord_text(msg)
+            state["daily_date"] = today_str
+            changed = True
+
+        # 2) Pre-news alert ~5 minutes before each High-Impact event
+        alerted = state.get("alerted_events")
+        if not isinstance(alerted, dict):
+            alerted = {}
+        # Prune alerts older than 2 days
+        cutoff = time.time() - 2 * 86400
+        alerted = {k: v for k, v in alerted.items() if float(v or 0) >= cutoff}
+
+        for ev in events:
+            ts_ms = int(ev.get("ts_ms") or 0)
+            if not ts_ms:
+                continue
+            delta_sec = (ts_ms - now_ms) / 1000.0
+            if 0 < delta_sec <= 330:
+                country = str(ev.get("country") or "").upper()
+                title = str(ev.get("title") or "").strip()
+                ev_key = f"{country}|{title}|{ts_ms}"
+                if ev_key in alerted:
+                    continue
+                ev_dt = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).astimezone(tz)
+                mins_left = max(1, round(delta_sec / 60.0))
+                msg = (
+                    f"⚠️ **High-Impact News in {mins_left} min**\n"
+                    f"**{country}** · {title} (`{ev_dt.strftime('%I:%M %p IST')}`)"
+                )
+                _send_discord_text(msg)
+                alerted[ev_key] = time.time()
+                changed = True
+
+        if changed:
+            state["alerted_events"] = alerted
+            _save_json_file(DISCORD_NEWS_SENT_FILE, state)
+
+
+def _news_alert_loop() -> None:
+    while True:
+        try:
+            _check_and_send_news_alerts()
+        except Exception:
+            pass
+        time.sleep(30)
+
+
 def main() -> None:
     port = int(os.environ.get("PORT", "8765"))
     host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
     threading.Thread(target=prewarm_cache, daemon=True).start()
+    threading.Thread(target=_news_alert_loop, daemon=True).start()
     server = ThreadingHTTPServer((host, port), TerminalHandler)
     print(f"Forex Terminal running at http://{host}:{port}")
     try:
