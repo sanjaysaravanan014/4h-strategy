@@ -143,10 +143,10 @@ def scan_bearish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
         if (h2 - swing_low) / p_unit < 20.0:
             continue  # Skip tiny choppy ranges (< 20 pips)
-        if sl_low_idx - h2_idx > 18 or (len(candles) - 1 - sl_low_idx) > 22:
+        if sl_low_idx - h2_idx > 28 or (len(candles) - 1 - sl_low_idx) > 22:
             continue  # Skip slow/choppy legs or stale consolidation
         leg_sum = sum(candles[k].high - candles[k].low for k in range(h2_idx, sl_low_idx + 1)) or 1e-9
-        if (h2 - swing_low) / leg_sum < 0.30:
+        if (h2 - swing_low) / leg_sum < 0.28:
             continue  # Skip overlapping/choppy displacement legs
 
         fib_50 = swing_low + 0.5 * (h2 - swing_low)
@@ -232,10 +232,10 @@ def scan_bullish(pair: str, tf: str, candles: list[Candle]) -> Setup | None:
             continue
         if (swing_high - l2) / p_unit < 20.0:
             continue  # Skip tiny choppy ranges (< 20 pips)
-        if sh_idx - l2_idx > 18 or (len(candles) - 1 - sh_idx) > 22:
+        if sh_idx - l2_idx > 28 or (len(candles) - 1 - sh_idx) > 22:
             continue  # Skip slow/choppy legs or stale consolidation
         leg_sum = sum(candles[k].high - candles[k].low for k in range(l2_idx, sh_idx + 1)) or 1e-9
-        if (swing_high - l2) / leg_sum < 0.30:
+        if (swing_high - l2) / leg_sum < 0.28:
             continue  # Skip overlapping/choppy displacement legs
 
         fib_50 = swing_high - 0.5 * (swing_high - l2)
