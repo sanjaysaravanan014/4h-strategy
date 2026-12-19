@@ -1,1 +1,4 @@
-# The Forex scanner and local terminal use only Python's standard library.
+# Core scanner runs with stdlib; optional chart model uses onnxruntime + numpy + Pillow
+onnxruntime>=1.18.0
+numpy>=1.26.0
+Pillow>=10.0.0

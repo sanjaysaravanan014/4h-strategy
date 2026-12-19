@@ -54,6 +54,92 @@
       --fib-line: #8a909e;
       --arrow-line: #e4e7ef;
     }
+    [data-theme="ara"] {
+      --bg: #f5f4ee;
+      --surface: #ffffff;
+      --border: #e8e5db;
+      --text: #1d1f23;
+      --muted: #6f736d;
+      --accent: #14161a;
+      --blue: #c7b278;
+      --green: #0b875b;
+      --red: #d92d20;
+      --gold: #c7b278;
+      --hover: #efede5;
+      --active: #f2efe4;
+      --wl-bg: #ffffff;
+      --wl-row-bg: #faf9f5;
+      --fib-line: #8c919e;
+      --arrow-line: #2f3136;
+    }
+    .fc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 18, 24, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 98;
+      padding: 16px;
+    }
+    .fc-modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .fc-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .fc-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+    .ai-blend-card {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .ai-blend-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .ai-blend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .ai-blend-stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .ai-blend-lbl {
+      font-size: 9.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .ai-blend-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
@@ -872,11 +958,16 @@
 
   <div class="settings-pop" id="settingsPop" hidden>
     <strong>Customize</strong>
+    <div class="set-row" style="padding:6px 0;border-bottom:1px dashed var(--border);margin-bottom:4px">
+      <span><strong>ARA Chart</strong></span>
+      <button class="pill-btn solid" id="araChartToggleBtn" type="button" style="padding:4px 10px;font-size:11px">Switch to ARA Chart</button>
+    </div>
     <div class="set-row">
       <span>Theme</span>
       <select id="themeSelect" class="pill-btn" style="padding:4px 8px">
         <option value="emerald">Emerald (Reference)</option>
         <option value="light">Warm (Present)</option>
+        <option value="ara">ARA Chart</option>
         <option value="dark">Dark Mode</option>
       </select>
     </div>
@@ -888,6 +979,10 @@
     <div class="set-row"><span>Position SL Zone</span><input type="color" id="posSlColor" value="#2962ff" /></div>
     <div class="set-row"><label for="autoOverlayChk">Strategy Markings</label><input type="checkbox" id="autoOverlayChk" checked /></div>
     <div class="set-row"><label for="gridChk">Grid Lines</label><input type="checkbox" id="gridChk" /></div>
+    <div class="set-row" style="padding-top:6px;border-top:1px dashed var(--border);margin-top:4px">
+      <span id="saveThemeDefStatus" style="font-size:10.5px;color:var(--muted)">Saved per layout</span>
+      <button class="pill-btn solid" id="saveThemeDefaultBtn" type="button" style="padding:4px 10px;font-size:11px">Save Default</button>
+    </div>
   </div>
 
   <main class="workspace" id="workspace">
@@ -962,6 +1057,32 @@
             <option value="CHF">CHF</option>
             <option value="JPY">JPY</option>
           </select>
+        </div>
+      </section>
+
+      <!-- Bottom: AI Score Blend Card -->
+      <section class="side-card ai-blend-card" id="aiBlendCard">
+        <div class="ai-blend-head" id="fbAiBlendNavBtn" role="button" tabindex="0" aria-controls="fbAiBlendSection" aria-expanded="false">
+          <span class="pos-title" style="display:flex;align-items:center;gap:5px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6M10 15V9M16 18V6M22 13V11"/><path d="M2 18h4M8 15h4M14 18h4M20 13h4"/></svg>
+            AI SCORE BLEND
+          </span>
+          <button class="mini-btn" id="fbAiBlendToggleLabel" type="button">Open</button>
+        </div>
+        <div id="fbAiBlendSection" hidden style="display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:10.5px;color:var(--muted)">Rates the current chart screenshot with Gemini + pretrained model and averages their 0–100 scores.</div>
+          <button class="pill-btn solid" id="fbAiBlendRunBtn" type="button" style="justify-content:center">Rate current chart</button>
+          <div id="fbAiBlendStatus" style="font-size:10.5px;color:var(--muted)" role="status" aria-live="polite"></div>
+          <div id="fbAiBlendResult" hidden style="display:flex;flex-direction:column;gap:6px">
+            <div class="ai-blend-grid">
+              <div class="ai-blend-stat"><div class="ai-blend-lbl">Gemini Vision</div><div class="ai-blend-val" id="fbAiBlendGemini">—</div></div>
+              <div class="ai-blend-stat"><div class="ai-blend-lbl">Pretrained</div><div class="ai-blend-val" id="fbAiBlendVision">—</div></div>
+            </div>
+            <div class="ai-blend-stat"><div class="ai-blend-lbl">Average model score</div><div class="ai-blend-val" id="fbAiBlendAverage">—</div></div>
+            <div id="fbAiBlendVerdict" style="font-size:10.5px;color:var(--muted)"></div>
+            <div id="fbAiBlendSummary" style="font-size:10.5px;color:var(--text)"></div>
+          </div>
+          <div style="font-size:9.5px;color:var(--muted)">Experimental score only. Not a win probability.</div>
         </div>
       </section>
     </aside>
@@ -1475,16 +1596,32 @@
       ctx.stroke();
     }
 
-    function drawUserFib(p1, p2, fibColor) {
+    const DEFAULT_FIB_LEVELS = [
+      { r: 1, enabled: true, color: "#8c919e" },
+      { r: 0.81, enabled: false, color: "#2962ff" },
+      { r: 0.75, enabled: true, color: "#c7b278" },
+      { r: 0.65, enabled: false, color: "#8c919e" },
+      { r: 0.618, enabled: false, color: "#8c919e" },
+      { r: 0.5, enabled: true, color: "#8c919e" },
+      { r: 0.382, enabled: false, color: "#8c919e" },
+      { r: 0.236, enabled: false, color: "#8c919e" },
+      { r: 0, enabled: true, color: "#8c919e" },
+    ];
+    function getDefaultFibLevels() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("fx_fib_levels_default_v1") || "null");
+        if (Array.isArray(saved) && saved.length) return saved.map((x) => ({ ...x }));
+      } catch {}
+      return DEFAULT_FIB_LEVELS.map((x) => ({ ...x }));
+    }
+
+    function drawUserFib(p1, p2, fibColor, customLevels, isSelected = false) {
       const c1 = pointToCoord(p1), c2 = pointToCoord(p2);
       if (!c1 || !c2) return;
       const x1 = Math.min(c1.x, c2.x), x2 = Math.max(c1.x, c2.x, x1 + 40);
-      const ratios = [
-        { r: 1, label: "1", color: fibColor },
-        { r: 0.75, label: "0.75", color: "#c7b278" },
-        { r: 0.5, label: "0.5", color: fibColor },
-        { r: 0, label: "0", color: fibColor },
-      ];
+      const ratios = (Array.isArray(customLevels) && customLevels.length ? customLevels : getDefaultFibLevels())
+        .filter((lv) => lv.enabled !== false)
+        .map((lv) => ({ r: Number(lv.r), label: String(lv.r), color: lv.color || fibColor }));
       ctx.font = "10.5px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "bottom";
@@ -1499,6 +1636,14 @@
         ctx.lineTo(x2, y);
         ctx.stroke();
         ctx.fillText(lv.label, x2 + 5, y - 2);
+      }
+      if (isSelected) {
+        for (const pt of [c1, c2]) {
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#2962ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
       }
     }
 
@@ -1639,9 +1784,11 @@
         if (state.draft.type === "path") allDrawings.push({ type: "path", pts: [...state.draft.pts, state.hoverPt] });
         else allDrawings.push({ ...state.draft, p2: state.hoverPt });
       }
-      for (const d of allDrawings) {
-        if (d.type === "fib") drawUserFib(d.p1, d.p2, fibColor);
-        else if (d.type === "long" || d.type === "short") drawUserPosition(d, state.tool === "cursor");
+      for (let di = 0; di < allDrawings.length; di++) {
+        const d = allDrawings[di];
+        const isSel = (typeof selectedDrawIdx === "number" && di === selectedDrawIdx);
+        if (d.type === "fib") drawUserFib(d.p1, d.p2, fibColor, d.levels, isSel);
+        else if (d.type === "long" || d.type === "short") drawUserPosition(d, state.tool === "cursor" || isSel);
         else if (d.type === "trend") {
           const c1 = pointToCoord(d.p1), c2 = pointToCoord(d.p2);
           if (c1 && c2) { ctx.strokeStyle = "#2962ff"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.stroke(); }
@@ -1942,12 +2089,43 @@
     });
 
     let posDrag = null;
+    let selectedDrawIdx = null;
     chartWrap.addEventListener("mousedown", (ev) => {
       if (state.tool !== "cursor" || ev.button !== 0) return;
       const rect = chartEl.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
       const list = getUserDrawings();
       for (let i = list.length - 1; i >= 0; i--) {
         const d = list[i];
+        if (d.type === "fib") {
+          const c1 = pointToCoord(d.p1), c2 = pointToCoord(d.p2);
+          if (!c1 || !c2) continue;
+          const x1 = Math.min(c1.x, c2.x), x2 = Math.max(c1.x, c2.x, x1 + 40);
+          const y1 = Math.min(c1.y, c2.y), y2 = Math.max(c1.y, c2.y);
+          const near = (hx, hy) => Math.hypot(mx - hx, my - hy) <= 10;
+          let fMode = null;
+          if (near(c1.x, c1.y)) fMode = "fib_p1";
+          else if (near(c2.x, c2.y)) fMode = "fib_p2";
+          else if (mx >= x1 - 6 && mx <= x2 + 24 && my >= y1 - 8 && my <= y2 + 8) fMode = "fib_move";
+          if (fMode) {
+            ev.stopPropagation();
+            selectedDrawIdx = i;
+            const pt = coordToPoint(mx, my);
+            posDrag = {
+              idx: i,
+              mode: fMode,
+              list,
+              startTime: pt ? pt.time : d.p1.time,
+              startPrice: pt ? pt.price : d.p1.price,
+              origP1: { ...d.p1 },
+              origP2: { ...d.p2 },
+            };
+            chart.applyOptions({ handleScroll: false, handleScale: false });
+            chartWrap.style.cursor = fMode === "fib_move" ? "grabbing" : "crosshair";
+            drawOverlay();
+            return;
+          }
+          continue;
+        }
         if (d.type !== "long" && d.type !== "short") continue;
         const g = getPosGeometry(d);
         const c1 = pointToCoord({ time: g.t1, price: g.entry }), c2 = pointToCoord({ time: g.t2, price: g.entry });
@@ -1964,6 +2142,7 @@
         else if (mx >= x1 && mx <= x2 && my >= minY && my <= maxY) mode = "move";
         if (mode) {
           ev.stopPropagation();
+          selectedDrawIdx = i;
           const pt = coordToPoint(mx, my);
           d.entry = g.entry; d.sl = g.sl; d.tp = g.tp; d.t1 = g.t1; d.t2 = g.t2;
           posDrag = {
@@ -1976,8 +2155,13 @@
           };
           chart.applyOptions({ handleScroll: false, handleScale: false });
           chartWrap.style.cursor = mode === "move" ? "grabbing" : "default";
+          drawOverlay();
           return;
         }
+      }
+      if (selectedDrawIdx !== null) {
+        selectedDrawIdx = null;
+        drawOverlay();
       }
     }, true);
     window.addEventListener("mousemove", (ev) => {
@@ -1986,7 +2170,16 @@
       const pt = coordToPoint(ev.clientX - rect.left, ev.clientY - rect.top);
       if (!pt) return;
       const d = posDrag.list[posDrag.idx];
-      if (posDrag.mode === "tp") d.tp = pt.price;
+      if (posDrag.mode === "fib_p1") {
+        d.p1 = { time: pt.time, price: pt.price };
+      } else if (posDrag.mode === "fib_p2") {
+        d.p2 = { time: pt.time, price: pt.price };
+      } else if (posDrag.mode === "fib_move") {
+        const dt = pt.time - posDrag.startTime;
+        const dp = pt.price - posDrag.startPrice;
+        d.p1 = { time: posDrag.origP1.time + dt, price: posDrag.origP1.price + dp };
+        d.p2 = { time: posDrag.origP2.time + dt, price: posDrag.origP2.price + dp };
+      } else if (posDrag.mode === "tp") d.tp = pt.price;
       else if (posDrag.mode === "sl") d.sl = pt.price;
       else if (posDrag.mode === "entry") d.entry = pt.price;
       else if (posDrag.mode === "width") d.t2 = Math.max(d.t1 + 60, pt.time);
@@ -2001,6 +2194,23 @@
       }
       drawOverlay();
     });
+    window.addEventListener("keydown", (ev) => {
+      const tag = (ev.target?.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable) return;
+      if ((ev.key === "Backspace" || ev.key === "Delete") && selectedDrawIdx !== null) {
+        const list = getUserDrawings();
+        if (list[selectedDrawIdx]) {
+          ev.preventDefault();
+          list.splice(selectedDrawIdx, 1);
+          selectedDrawIdx = null;
+          saveUserDrawings(list);
+          drawOverlay();
+        }
+      } else if (ev.key === "Escape" && selectedDrawIdx !== null) {
+        selectedDrawIdx = null;
+        drawOverlay();
+      }
+    });
     window.addEventListener("mouseup", () => {
       if (!posDrag) return;
       saveUserDrawings(posDrag.list); posDrag = null;
@@ -2014,9 +2224,27 @@
       state.hoverPt = coordToPoint(ev.clientX - rect.left, ev.clientY - rect.top);
       drawOverlay();
     });
-    chartWrap.addEventListener("dblclick", () => {
+    chartWrap.addEventListener("dblclick", (e) => {
       if (state.tool === "path" && state.draft?.pts?.length >= 2) {
         const list = getUserDrawings(); list.push({ type: "path", pts: state.draft.pts }); saveUserDrawings(list); setTool("cursor");
+        return;
+      }
+      if (state.tool !== "cursor") return;
+      const rect = chartWrap.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const list = getUserDrawings();
+      for (let i = list.length - 1; i >= 0; i--) {
+        const d = list[i];
+        if (d.type !== "fib") continue;
+        const c1 = pointToCoord(d.p1), c2 = pointToCoord(d.p2);
+        if (!c1 || !c2) continue;
+        const x1 = Math.min(c1.x, c2.x) - 10, x2 = Math.max(c1.x, c2.x, x1 + 50) + 30;
+        const y1 = Math.min(c1.y, c2.y) - 10, y2 = Math.max(c1.y, c2.y) + 10;
+        if (mx >= x1 && mx <= x2 && my >= y1 && my <= y2) {
+          if (typeof window.openFibSettingsModal === "function") window.openFibSettingsModal(i);
+          return;
+        }
       }
     });
 
@@ -2607,6 +2835,136 @@
 
     setInterval(() => { loadCommunityVote(chartKey()); }, 5000);
 
+    function captureChartImageB64() {
+      const baseCanvas = chart.takeScreenshot();
+      const maxW = 1000;
+      const scale = baseCanvas.width > maxW ? (maxW / baseCanvas.width) : 1;
+      const out = document.createElement("canvas");
+      out.width = Math.round(baseCanvas.width * scale);
+      out.height = Math.round(baseCanvas.height * scale);
+      const octx = out.getContext("2d");
+      octx.drawImage(baseCanvas, 0, 0, out.width, out.height);
+      octx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
+      return out.toDataURL("image/jpeg", 0.82);
+    }
+
+    (() => {
+      const blendNav = document.getElementById("fbAiBlendNavBtn");
+      const blendSec = document.getElementById("fbAiBlendSection");
+      const blendToggleLbl = document.getElementById("fbAiBlendToggleLabel");
+      if (blendNav && blendSec) {
+        const toggleBlend = () => {
+          blendSec.hidden = !blendSec.hidden;
+          blendNav.setAttribute("aria-expanded", String(!blendSec.hidden));
+          if (blendToggleLbl) blendToggleLbl.textContent = blendSec.hidden ? "Open" : "Close";
+        };
+        blendNav.onclick = toggleBlend;
+        blendNav.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleBlend(); } };
+      }
+      const runBtn = document.getElementById("fbAiBlendRunBtn");
+      if (runBtn) {
+        runBtn.onclick = async () => {
+          const status = document.getElementById("fbAiBlendStatus");
+          const result = document.getElementById("fbAiBlendResult");
+          runBtn.disabled = true;
+          status.textContent = `Scoring ${state.pair} (${state.tf}) with both models…`;
+          result.hidden = true;
+          try {
+            const response = await fetch("/api/ai/combined", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                image_b64: captureChartImageB64(),
+                pair: state.pair,
+                tf: state.tf,
+                setup: state.activeSetup || null,
+                entry_level: state.entryLevel,
+                news_soon: false,
+              }),
+            });
+            const data = await response.json();
+            if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            const scored = data.result || {};
+            document.getElementById("fbAiBlendGemini").textContent = `${scored.gemini_score}/100`;
+            document.getElementById("fbAiBlendVision").textContent = `${scored.pretrained_score}/100`;
+            document.getElementById("fbAiBlendAverage").textContent = `${scored.combined_score}/100`;
+            document.getElementById("fbAiBlendVerdict").textContent = `${state.pair} · ${state.tf} · ${scored.gemini?.verdict || ""}`;
+            document.getElementById("fbAiBlendSummary").textContent = scored.gemini?.summary || "";
+            result.hidden = false;
+            status.textContent = scored.score_note || "Both scores are experimental.";
+          } catch (error) {
+            status.textContent = error.message || "Unable to score this chart.";
+          } finally {
+            runBtn.disabled = false;
+          }
+        };
+      }
+
+      const araBtn = document.getElementById("araChartToggleBtn");
+      const saveDefBtn = document.getElementById("saveThemeDefaultBtn");
+      const saveDefStatus = document.getElementById("saveThemeDefStatus");
+      const THEME_DEFS_KEY = "fx_theme_defaults_v1";
+      const ARA_PREV_KEY = "fx_prev_theme_name_v1";
+      const BUILTIN_THEME_DEFS = {
+        ara: { bullColor: "#d5c28e", bearColor: "#2f3136", fibColor: "#8c919e", fibEntryColor: "#c7b278", posTpColor: "#c8c6be", posSlColor: "#d5c28e" },
+        emerald: { bullColor: "#2962ff", bearColor: "#000000", fibColor: "#8c919e", fibEntryColor: "#c7b278", posTpColor: "#9aa3b2", posSlColor: "#2962ff" },
+        light: { bullColor: "#2962ff", bearColor: "#000000", fibColor: "#8c919e", fibEntryColor: "#c7b278", posTpColor: "#9aa3b2", posSlColor: "#2962ff" },
+        dark: { bullColor: "#2962ff", bearColor: "#000000", fibColor: "#8a909e", fibEntryColor: "#c7b278", posTpColor: "#9aa3b2", posSlColor: "#2962ff" },
+      };
+      function loadThemeDefs() {
+        try { return JSON.parse(localStorage.getItem(THEME_DEFS_KEY) || "{}"); } catch { return {}; }
+      }
+      function applyThemeColors(themeName) {
+        const defs = loadThemeDefs();
+        const picked = defs[themeName] || BUILTIN_THEME_DEFS[themeName] || BUILTIN_THEME_DEFS.emerald;
+        Object.assign(state, picked);
+      }
+      function syncAraBtn() {
+        if (!araBtn) return;
+        const isAra = state.theme === "ara";
+        araBtn.textContent = isAra ? "Switch Back to Current" : "Switch to ARA Chart";
+        if (saveDefStatus) saveDefStatus.textContent = `Default for: ${state.theme.toUpperCase()}`;
+      }
+      if (saveDefBtn) {
+        saveDefBtn.onclick = () => {
+          const defs = loadThemeDefs();
+          defs[state.theme] = {
+            bullColor: state.bullColor,
+            bearColor: state.bearColor,
+            fibColor: state.fibColor,
+            fibEntryColor: state.fibEntryColor,
+            posTpColor: state.posTpColor,
+            posSlColor: state.posSlColor,
+          };
+          localStorage.setItem(THEME_DEFS_KEY, JSON.stringify(defs));
+          savePrefs();
+          if (saveDefStatus) saveDefStatus.textContent = `Saved for ${state.theme.toUpperCase()}!`;
+        };
+      }
+      if (araBtn) {
+        syncAraBtn();
+        araBtn.onclick = () => {
+          if (state.theme !== "ara") {
+            localStorage.setItem(ARA_PREV_KEY, state.theme);
+            state.theme = "ara";
+          } else {
+            state.theme = localStorage.getItem(ARA_PREV_KEY) || "emerald";
+          }
+          applyThemeColors(state.theme);
+          savePrefs();
+          applyVisualPrefs();
+          syncAraBtn();
+        };
+      }
+      document.getElementById("themeSelect")?.addEventListener("change", (e) => {
+        state.theme = e.target.value;
+        applyThemeColors(state.theme);
+        savePrefs();
+        applyVisualPrefs();
+        syncAraBtn();
+      });
+    })();
+
     applyVisualPrefs();
     Promise.all([loadAuthMe(), loadHighImpactNews(), loadSyncedState(), runScan(false), loadCommunityVote(chartKey())]).then(() => {
       const params = new URLSearchParams(window.location.search);
@@ -2619,6 +2977,104 @@
         errEl.hidden = false;
       }
     });
+  </script>
+  <!-- TradingView-Style Fib Settings Modal -->
+  <div class="fc-backdrop" id="fibSettingsModal" hidden>
+    <div class="fc-modal" style="width:min(380px,94vw)">
+      <div class="fc-topbar">
+        <strong style="font-size:13.5px">Fib Retracement Settings</strong>
+        <button class="pill-btn" id="fibSetCloseBtn" type="button" style="padding:3px 9px">×</button>
+      </div>
+      <div class="fc-body" style="gap:8px">
+        <div id="fibLevelsList" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto"></div>
+        <button class="pill-btn" id="fibAddLevelBtn" type="button" style="justify-content:center">+ Add Level</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid var(--border)">
+          <button class="pill-btn" id="fibDeleteBtn" type="button" style="color:var(--red)">Delete</button>
+          <div style="display:flex;gap:6px">
+            <button class="pill-btn" id="fibSaveDefaultBtn" type="button">Save Default</button>
+            <button class="pill-btn solid" id="fibApplyBtn" type="button">OK</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const modal = document.getElementById("fibSettingsModal");
+      const listEl = document.getElementById("fibLevelsList");
+      let activeIdx = null;
+      let workingLevels = [];
+
+      function renderRows() {
+        listEl.innerHTML = workingLevels.map((lv, i) => `
+          <div style="display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+            <input type="checkbox" data-fi="${i}" data-fk="enabled" ${lv.enabled !== false ? "checked" : ""} />
+            <input type="number" step="any" data-fi="${i}" data-fk="r" value="${lv.r}" style="width:90px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-size:12px" />
+            <input type="color" data-fi="${i}" data-fk="color" value="${lv.color || "#8c919e"}" style="width:32px;height:26px;border:0;background:transparent;cursor:pointer" />
+            <button class="mini-btn" type="button" data-fdel="${i}" style="margin-left:auto">×</button>
+          </div>
+        `).join("");
+        listEl.querySelectorAll("[data-fi]").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const i = Number(inp.dataset.fi);
+            const k = inp.dataset.fk;
+            if (k === "enabled") workingLevels[i].enabled = inp.checked;
+            else if (k === "r") workingLevels[i].r = parseFloat(inp.value) || 0;
+            else if (k === "color") workingLevels[i].color = inp.value;
+          });
+        });
+        listEl.querySelectorAll("[data-fdel]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            workingLevels.splice(Number(btn.dataset.fdel), 1);
+            renderRows();
+          });
+        });
+      }
+
+      window.openFibSettingsModal = (idx) => {
+        const list = getUserDrawings();
+        const d = list[idx];
+        if (!d || d.type !== "fib") return;
+        activeIdx = idx;
+        workingLevels = (Array.isArray(d.levels) && d.levels.length ? d.levels : getDefaultFibLevels()).map((x) => ({ ...x }));
+        renderRows();
+        modal.hidden = false;
+      };
+
+      const close = () => { modal.hidden = true; activeIdx = null; };
+      document.getElementById("fibSetCloseBtn").onclick = close;
+      modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+      document.getElementById("fibAddLevelBtn").onclick = () => {
+        workingLevels.push({ r: 0.618, enabled: true, color: "#8c919e" });
+        renderRows();
+      };
+      document.getElementById("fibSaveDefaultBtn").onclick = () => {
+        localStorage.setItem("fx_fib_levels_default_v1", JSON.stringify(workingLevels));
+        if (activeIdx !== null) {
+          const list = getUserDrawings();
+          if (list[activeIdx]) { list[activeIdx].levels = workingLevels.map((x) => ({ ...x })); saveUserDrawings(list); }
+        }
+        drawOverlay();
+        close();
+      };
+      document.getElementById("fibApplyBtn").onclick = () => {
+        if (activeIdx !== null) {
+          const list = getUserDrawings();
+          if (list[activeIdx]) { list[activeIdx].levels = workingLevels.map((x) => ({ ...x })); saveUserDrawings(list); }
+        }
+        drawOverlay();
+        close();
+      };
+      document.getElementById("fibDeleteBtn").onclick = () => {
+        if (activeIdx !== null) {
+          const list = getUserDrawings();
+          list.splice(activeIdx, 1);
+          saveUserDrawings(list);
+          drawOverlay();
+        }
+        close();
+      };
+    })();
   </script>
 </body>
 </html>

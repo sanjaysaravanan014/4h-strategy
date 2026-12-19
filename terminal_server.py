@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import forex_scanner as fs
+import chart_vision_model
 
 ROOT = Path(__file__).resolve().parent
 SCAN_FILE = ROOT / "scan_shortlist.json"
@@ -463,6 +464,70 @@ def _verify_google_id_token(credential: str) -> dict:
     if expected_cid and info.get("aud") != expected_cid:
         raise ValueError("Google token audience mismatch")
     return info
+
+
+def _load_env_var(name: str) -> str:
+    val = os.environ.get(name, "").strip()
+    if val:
+        return val
+    env_file = ROOT / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == name:
+                return v.strip().strip('"').strip("'")
+    return ""
+
+
+def _rate_chart_with_gemini(image_b64: str, setup: dict | None, pair: str, tf: str, entry_level: float, news_soon: bool) -> dict:
+    """Rate a chart on-demand using Gemini Vision."""
+    key = _load_env_var("GEMINI_API_KEY")
+    if not key:
+        raise ValueError("GEMINI_API_KEY not configured on server")
+
+    direction = (setup or {}).get("direction", "")
+    prompt = (
+        "You are an expert Forex trader grading a setup strictly against the user's LQ Grab + body-closure BOS + "
+        "FVG (0.5 equilibrium) + 0.75/0.81 Fib strategy.\n"
+        "High score (8-10): Clear prior swing Liquidity Grab, strong impulsive directional displacement (NOT choppy overlapping bars), "
+        "decisive BOS body closure, clean FVG/OB sitting at 0.75/0.81, clean structure.\n"
+        "Low score / Reasons to avoid: Choppy sideways candles, weak/slow leg, single aggressive candle pushing 0.5->0.75, "
+        "unclear liquidity sweep, already mitigated/chopped entry, or High-Impact news nearby.\n"
+        f"Current Chart: {pair} ({tf}), Direction: {direction or 'Unknown'}, Entry Level: {entry_level}, "
+        f"FVG: {(setup or {}).get('fvg_zone', 'N/A')}, Bars Waiting: {(setup or {}).get('bars_waiting', 'N/A')}, "
+        f"High-Impact News Within 1h: {news_soon}.\n"
+        "Return strict JSON: {\"score\": <1-10 int>, \"verdict\": \"TAKE\"|\"CAUTION\"|\"AVOID\", "
+        "\"summary\": \"<1 concise sentence>\", \"reasons_to_avoid\": [\"<reason 1>\", ...]}"
+    )
+
+    parts: list[dict] = [{"text": prompt}]
+    if image_b64:
+        clean_b64 = image_b64.split(",", 1)[-1]
+        mime = "image/jpeg" if "image/jpeg" in image_b64[:40] else "image/png"
+        parts.append({"inline_data": {"mime_type": mime, "data": clean_b64}})
+
+    payload = json.dumps({
+        "contents": [{"parts": parts}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+    }).encode("utf-8")
+
+    last_err = None
+    for model in ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            text = raw["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(text)
+            parsed["model"] = model
+            return parsed
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"Gemini Vision failed: {last_err}")
 
 
 def _compute_vote_summary(key: str, key_votes: dict, current_uid: str | None) -> dict:
@@ -913,6 +978,42 @@ class TerminalHandler(BaseHTTPRequestHandler):
                     user_list = [_sanitize_user(u) for u in users.values()]
                 user_list.sort(key=lambda u: (0 if u["role"] == "admin" else 1, u["name"].lower()))
                 self._send_json({"ok": True, "users": user_list})
+                return
+
+            if parsed.path == "/api/ai/combined":
+                data = self._read_json()
+                img = str(data.get("image_b64") or "")
+                if not img:
+                    raise ValueError("image_b64 is required")
+                pair = str(data.get("pair") or "")
+                tf = str(data.get("tf") or "")
+                setup = data.get("setup")
+                gemini = _rate_chart_with_gemini(
+                    img,
+                    setup,
+                    pair,
+                    tf,
+                    float(data.get("entry_level", 0.75)),
+                    bool(data.get("news_soon", False)),
+                )
+                gemini_raw_score = float(gemini.get("score", 0))
+                if not 1 <= gemini_raw_score <= 10:
+                    raise ValueError("Gemini returned a score outside the expected 1–10 range")
+                gemini_score = gemini_raw_score * 10.0
+                pretrained_score = chart_vision_model.score_chart(img)
+                combined_score = (gemini_score + pretrained_score) / 2.0
+                self._send_json({
+                    "ok": True,
+                    "result": {
+                        "pair": pair,
+                        "tf": tf,
+                        "gemini_score": round(gemini_score, 1),
+                        "pretrained_score": round(pretrained_score, 1),
+                        "combined_score": round(combined_score, 1),
+                        "gemini": gemini,
+                        "score_note": "Experimental average of two model scores; not a win probability.",
+                    },
+                })
                 return
 
             if parsed.path == "/api/votes":
