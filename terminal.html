@@ -2558,10 +2558,11 @@
       if (state.googleOAuthReady) {
         oauthBtn.hidden = false;
         setupBox.hidden = true;
-      } else {
-        oauthBtn.hidden = true;
-        setupBox.hidden = state.totalUsers > 0 && (!state.currentUser || state.currentUser.role !== "admin");
+        btnWrap.innerHTML = "";
+        return;
       }
+      oauthBtn.hidden = true;
+      setupBox.hidden = state.totalUsers > 0 && (!state.currentUser || state.currentUser.role !== "admin");
 
       if (state.googleClientId && window.google && google.accounts && google.accounts.id) {
         google.accounts.id.initialize({
