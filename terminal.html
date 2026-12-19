@@ -1847,6 +1847,7 @@
 
       state.bars = data.bars || [];
       state.precision = data.precision || 5;
+      try { localStorage.setItem("fx_last_chart_v1", JSON.stringify({ pair, tf })); } catch {}
       state.activeSetup = (data.setups || []).find((s) => s.status === "Pending @ 0.75") || (data.setups || [])[0] || null;
 
       candleSeries.applyOptions({ priceFormat: { type: "price", precision: state.precision, minMove: 1 / 10 ** state.precision } });
@@ -2970,8 +2971,16 @@
       });
     })();
 
+    try {
+      const last = JSON.parse(localStorage.getItem("fx_last_chart_v1") || "null");
+      if (last && last.pair && last.tf) {
+        state.pair = last.pair;
+        state.tf = last.tf;
+      }
+    } catch {}
     applyVisualPrefs();
-    Promise.all([loadAuthMe(), loadHighImpactNews(), loadSyncedState(), runScan(false), loadCommunityVote(chartKey())]).then(() => {
+    Promise.all([loadAuthMe(), loadHighImpactNews(), loadSyncedState(), runScan(false)]).then(() => {
+      loadCommunityVote(chartKey());
       const params = new URLSearchParams(window.location.search);
       const authErr = params.get("auth_error");
       if (authErr) {
