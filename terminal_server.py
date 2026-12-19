@@ -584,7 +584,7 @@ def _send_discord_vote_alert(summary: dict, setup: dict | None, image_b64: str) 
 
     lines = [
         f"**4H Strategy Community Alert — `{pair}` ({tf})**",
-        f"Votes: **Take {take_pct}%** ({take_n}) · Skip {skip_pct}% ({skip_n}) · Total: {total}",
+        f"Votes: **Take {take_pct}%** · Skip {skip_pct}%",
     ]
     if isinstance(setup, dict) and setup:
         direction = setup.get("direction", "")
@@ -610,7 +610,7 @@ def _send_discord_vote_alert(summary: dict, setup: dict | None, image_b64: str) 
                 filename = "chart.png"
             img_bytes = base64.b64decode(raw_b64)
             payload_json["embeds"] = [{
-                "title": f"{pair} ({tf}) — {take_n} Take Votes",
+                "title": f"{pair} ({tf})",
                 "image": {"url": f"attachment://{filename}"},
             }]
         except Exception:
