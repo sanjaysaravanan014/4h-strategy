@@ -2534,6 +2534,8 @@
           body: JSON.stringify({ key, vote: nextVote }),
         });
         if (res.status === 401) {
+          state.currentUser = null;
+          renderAccountHeader();
           openAuthModal();
           return;
         }
