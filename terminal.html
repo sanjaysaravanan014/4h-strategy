@@ -140,6 +140,115 @@
       color: var(--text);
       margin-top: 2px;
     }
+    /* Left slide-out MENU sidebar */
+    .left-menu-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 18, 24, 0.25);
+      z-index: 90;
+    }
+    .left-menu-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(290px, 86vw);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      box-shadow: 12px 0 36px rgba(0, 0, 0, 0.12);
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .left-menu-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .left-menu-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .left-menu-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .left-menu-pill:hover {
+      background: var(--hover);
+    }
+    .left-menu-pill.active {
+      background: var(--active);
+      border-color: var(--accent);
+    }
+    .left-menu-panel {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .jrn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .jrn-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      font-family: inherit;
+    }
+    .jrn-entry {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .jrn-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-transform: uppercase;
+    }
+    .jrn-thumb {
+      width: 100%;
+      max-height: 220px;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
@@ -928,6 +1037,9 @@
 <body>
   <header>
     <div class="h-left">
+      <button class="pill-btn" id="leftMenuBtn" type="button" title="Menu" aria-label="Open Menu" style="padding:5px 8px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
       <span class="pair-chip" id="activePairLabel">EUR/USD</span>
       <div class="mob-pair-wheel" id="mobPairWheel" aria-label="Scroll to change pair"></div>
       <div class="tf-pills" role="group" aria-label="Timeframe">
@@ -1057,32 +1169,6 @@
             <option value="CHF">CHF</option>
             <option value="JPY">JPY</option>
           </select>
-        </div>
-      </section>
-
-      <!-- Bottom: AI Score Blend Card -->
-      <section class="side-card ai-blend-card" id="aiBlendCard">
-        <div class="ai-blend-head" id="fbAiBlendNavBtn" role="button" tabindex="0" aria-controls="fbAiBlendSection" aria-expanded="false">
-          <span class="pos-title" style="display:flex;align-items:center;gap:5px">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6M10 15V9M16 18V6M22 13V11"/><path d="M2 18h4M8 15h4M14 18h4M20 13h4"/></svg>
-            AI SCORE BLEND
-          </span>
-          <button class="mini-btn" id="fbAiBlendToggleLabel" type="button">Open</button>
-        </div>
-        <div id="fbAiBlendSection" hidden style="display:flex;flex-direction:column;gap:7px">
-          <div style="font-size:10.5px;color:var(--muted)">Rates the current chart screenshot with Gemini + pretrained model and averages their 0–100 scores.</div>
-          <button class="pill-btn solid" id="fbAiBlendRunBtn" type="button" style="justify-content:center">Rate current chart</button>
-          <div id="fbAiBlendStatus" style="font-size:10.5px;color:var(--muted)" role="status" aria-live="polite"></div>
-          <div id="fbAiBlendResult" hidden style="display:flex;flex-direction:column;gap:6px">
-            <div class="ai-blend-grid">
-              <div class="ai-blend-stat"><div class="ai-blend-lbl">Gemini Vision</div><div class="ai-blend-val" id="fbAiBlendGemini">—</div></div>
-              <div class="ai-blend-stat"><div class="ai-blend-lbl">Pretrained</div><div class="ai-blend-val" id="fbAiBlendVision">—</div></div>
-            </div>
-            <div class="ai-blend-stat"><div class="ai-blend-lbl">Average model score</div><div class="ai-blend-val" id="fbAiBlendAverage">—</div></div>
-            <div id="fbAiBlendVerdict" style="font-size:10.5px;color:var(--muted)"></div>
-            <div id="fbAiBlendSummary" style="font-size:10.5px;color:var(--text)"></div>
-          </div>
-          <div style="font-size:9.5px;color:var(--muted)">Experimental score only. Not a win probability.</div>
         </div>
       </section>
     </aside>
@@ -2506,19 +2592,6 @@
     document.getElementById("newsModalBtn").addEventListener("click", openNewsModal);
     document.getElementById("newsCloseBtn").addEventListener("click", () => { document.getElementById("newsModal").hidden = true; });
 
-    function captureChartImageB64() {
-      const baseCanvas = chart.takeScreenshot();
-      const maxW = 1000;
-      const scale = baseCanvas.width > maxW ? (maxW / baseCanvas.width) : 1;
-      const out = document.createElement("canvas");
-      out.width = Math.round(baseCanvas.width * scale);
-      out.height = Math.round(baseCanvas.height * scale);
-      const octx = out.getContext("2d");
-      octx.drawImage(baseCanvas, 0, 0, out.width, out.height);
-      octx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
-      return out.toDataURL("image/jpeg", 0.82);
-    }
-
     // --- Auth, Multi-User Management & Community Vote ---
     function escHtml(str) {
       return String(str || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
@@ -2841,6 +2914,27 @@
 
     setInterval(() => { loadCommunityVote(chartKey()); }, 5000);
 
+    function drawChartPairLabel(octx, canvasW, baseW) {
+      const scale = Math.max(0.7, canvasW / Math.max(1, baseW));
+      const dpr = Math.max(1, baseW / (chartEl.clientWidth || baseW));
+      const last = state.bars.length ? state.bars[state.bars.length - 1] : null;
+      const p = state.precision || 5;
+      const tfLabel = String(state.tf || "").replace("m", "");
+      const ohlc = last ? `  O${last.open.toFixed(p)} H${last.high.toFixed(p)} L${last.low.toFixed(p)} C${last.close.toFixed(p)}` : "";
+      const label = `${state.pair} · ${tfLabel}${ohlc}`;
+      const isDark = state.theme === "dark";
+      octx.save();
+      octx.scale(dpr * scale, dpr * scale);
+      octx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      const tw = octx.measureText(label).width;
+      octx.fillStyle = isDark ? "rgba(19, 23, 34, 0.85)" : "rgba(255, 255, 255, 0.90)";
+      octx.fillRect(8, 8, tw + 16, 24);
+      octx.fillStyle = isDark ? "#e4e7ef" : "#14171f";
+      octx.textBaseline = "middle";
+      octx.fillText(label, 16, 20);
+      octx.restore();
+    }
+
     function captureChartImageB64() {
       const baseCanvas = chart.takeScreenshot();
       const maxW = 1000;
@@ -2851,21 +2945,20 @@
       const octx = out.getContext("2d");
       octx.drawImage(baseCanvas, 0, 0, out.width, out.height);
       octx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
+      drawChartPairLabel(octx, out.width, baseCanvas.width);
       return out.toDataURL("image/jpeg", 0.82);
     }
 
     (() => {
       const blendNav = document.getElementById("fbAiBlendNavBtn");
       const blendSec = document.getElementById("fbAiBlendSection");
-      const blendToggleLbl = document.getElementById("fbAiBlendToggleLabel");
       if (blendNav && blendSec) {
         const toggleBlend = () => {
           blendSec.hidden = !blendSec.hidden;
           blendNav.setAttribute("aria-expanded", String(!blendSec.hidden));
-          if (blendToggleLbl) blendToggleLbl.textContent = blendSec.hidden ? "Open" : "Close";
+          blendNav.classList.toggle("active", !blendSec.hidden);
         };
         blendNav.onclick = toggleBlend;
-        blendNav.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleBlend(); } };
       }
       const runBtn = document.getElementById("fbAiBlendRunBtn");
       if (runBtn) {
@@ -2992,6 +3085,86 @@
       }
     });
   </script>
+  <!-- Left Sidebar MENU Drawer -->
+  <div class="left-menu-backdrop" id="leftMenuBackdrop" hidden></div>
+  <nav class="left-menu-drawer" id="leftMenuDrawer" aria-label="Menu" hidden>
+    <div class="left-menu-head">
+      <span class="left-menu-title">MENU</span>
+      <button class="pill-btn" id="leftMenuCloseBtn" type="button" style="padding:3px 9px;border-radius:999px">×</button>
+    </div>
+
+    <button class="left-menu-pill" id="leftMenuJournalBtn" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Journal</span>
+    </button>
+
+    <button class="left-menu-pill" id="fbAiBlendNavBtn" type="button" aria-controls="fbAiBlendSection" aria-expanded="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6M10 15V9M16 18V6M22 13V11"/><path d="M2 18h4M8 15h4M14 18h4M20 13h4"/></svg>
+      <span>AI Score Blend</span>
+    </button>
+    <div class="left-menu-panel" id="fbAiBlendSection" hidden>
+      <div style="font-size:10.5px;color:var(--muted)">Rates the current chart screenshot with Gemini + pretrained model and averages their 0–100 scores.</div>
+      <button class="pill-btn solid" id="fbAiBlendRunBtn" type="button" style="justify-content:center">Rate current chart</button>
+      <div id="fbAiBlendStatus" style="font-size:10.5px;color:var(--muted)" role="status" aria-live="polite"></div>
+      <div id="fbAiBlendResult" hidden style="display:flex;flex-direction:column;gap:6px">
+        <div class="ai-blend-grid">
+          <div class="ai-blend-stat"><div class="ai-blend-lbl">Gemini Vision</div><div class="ai-blend-val" id="fbAiBlendGemini">—</div></div>
+          <div class="ai-blend-stat"><div class="ai-blend-lbl">Pretrained</div><div class="ai-blend-val" id="fbAiBlendVision">—</div></div>
+        </div>
+        <div class="ai-blend-stat"><div class="ai-blend-lbl">Average model score</div><div class="ai-blend-val" id="fbAiBlendAverage">—</div></div>
+        <div id="fbAiBlendVerdict" style="font-size:10.5px;color:var(--muted)"></div>
+        <div id="fbAiBlendSummary" style="font-size:10.5px;color:var(--text)"></div>
+      </div>
+      <div style="font-size:9.5px;color:var(--muted)">Experimental score only. Not a win probability.</div>
+    </div>
+
+    <button class="left-menu-pill" id="leftMenuNewsBtn" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15" r="1.8" fill="#ef4444" stroke="none"/></svg>
+      <span>News</span>
+    </button>
+  </nav>
+
+  <!-- Shared Anonymous Journal Modal -->
+  <div class="fc-backdrop" id="journalModal" hidden style="z-index:99">
+    <div class="fc-modal" style="width:min(680px,95vw);max-height:90vh">
+      <div class="fc-topbar">
+        <strong style="font-size:14px">Trade Journal</strong>
+        <button class="pill-btn" id="journalCloseBtn" type="button" style="padding:3px 9px">×</button>
+      </div>
+      <div class="fc-body" style="gap:12px;overflow-y:auto">
+        <form id="journalForm" style="display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border)">
+          <div class="jrn-grid">
+            <input class="jrn-input" id="jrnPair" type="text" placeholder="Pair (e.g. EUR/USD)" required />
+            <select class="jrn-input" id="jrnTf">
+              <option value="4h">4h</option>
+              <option value="1h">1h</option>
+            </select>
+            <select class="jrn-input" id="jrnDir">
+              <option value="Long">Long</option>
+              <option value="Short">Short</option>
+            </select>
+            <select class="jrn-input" id="jrnOutcome">
+              <option value="Pending">Pending</option>
+              <option value="Win">Win</option>
+              <option value="Loss">Loss</option>
+              <option value="Breakeven">Breakeven</option>
+            </select>
+            <input class="jrn-input" id="jrnEntry" type="text" placeholder="Entry price (optional)" />
+            <input class="jrn-input" id="jrnR" type="text" placeholder="R multiple (e.g. +2.5R)" />
+            <input class="jrn-input" id="jrnDate" type="date" style="grid-column:span 2" />
+          </div>
+          <textarea class="jrn-input" id="jrnNotes" rows="2" placeholder="Setup notes, confluence, mistakes..."></textarea>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+            <button class="pill-btn" id="jrnCaptureBtn" type="button">Attach Chart Screenshot</button>
+            <span id="jrnShotStatus" style="font-size:11px;color:var(--muted)">No screenshot attached</span>
+            <button class="pill-btn solid" id="jrnSubmitBtn" type="submit" style="margin-left:auto">Add Trade</button>
+          </div>
+        </form>
+        <div id="journalList" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- TradingView-Style Fib Settings Modal -->
   <div class="fc-backdrop" id="fibSettingsModal" hidden>
     <div class="fc-modal" style="width:min(380px,94vw)">
@@ -3087,6 +3260,138 @@
           drawOverlay();
         }
         close();
+      };
+    })();
+  </script>
+  <script>
+    (() => {
+      const drawer = document.getElementById("leftMenuDrawer");
+      const backdrop = document.getElementById("leftMenuBackdrop");
+      const openBtn = document.getElementById("leftMenuBtn");
+      const closeBtn = document.getElementById("leftMenuCloseBtn");
+      const openMenu = () => { drawer.hidden = false; backdrop.hidden = false; };
+      const closeMenu = () => { drawer.hidden = true; backdrop.hidden = true; };
+      if (openBtn) openBtn.onclick = openMenu;
+      if (closeBtn) closeBtn.onclick = closeMenu;
+      if (backdrop) backdrop.onclick = closeMenu;
+
+      const newsMenuBtn = document.getElementById("leftMenuNewsBtn");
+      if (newsMenuBtn) newsMenuBtn.onclick = () => {
+        closeMenu();
+        if (typeof openNewsModal === "function") openNewsModal();
+      };
+
+      // Shared anonymous Journal (anyone can add, no names shown or stored)
+      const jModal = document.getElementById("journalModal");
+      const jList = document.getElementById("journalList");
+      const jForm = document.getElementById("journalForm");
+      const jShotStatus = document.getElementById("jrnShotStatus");
+      let jShotB64 = "";
+
+      function renderJournal(entries) {
+        if (!Array.isArray(entries) || !entries.length) {
+          jList.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px">No journal trades yet. Anyone can add one above.</div>`;
+          return;
+        }
+        jList.innerHTML = entries.map((e) => `
+          <div class="jrn-entry">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <strong style="font-size:13px">${escHtml(e.pair)} · ${escHtml(e.tf || "")}</strong>
+                <span class="jrn-badge">${escHtml(e.direction || "")}</span>
+                <span class="jrn-badge" style="color:${e.outcome === "Win" ? "var(--green)" : e.outcome === "Loss" ? "var(--red)" : "var(--text)"}">${escHtml(e.outcome || "Pending")}</span>
+                ${e.r_multiple ? `<span style="font-size:11px;font-weight:600">${escHtml(e.r_multiple)}</span>` : ""}
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span style="font-size:10.5px;color:var(--muted)">${escHtml(e.date || "")}</span>
+                <button class="mini-btn" type="button" data-jdel="${escHtml(e.id)}" style="color:var(--red)">Delete</button>
+              </div>
+            </div>
+            ${e.entry ? `<div style="font-size:11px;color:var(--muted)">Entry: ${escHtml(e.entry)}</div>` : ""}
+            ${e.notes ? `<div style="font-size:12px;white-space:pre-wrap">${escHtml(e.notes)}</div>` : ""}
+            ${e.image_b64 ? `<img class="jrn-thumb" src="${e.image_b64}" alt="${escHtml(e.pair)}" onclick="window.open(this.src, '_blank')" />` : ""}
+          </div>
+        `).join("");
+        jList.querySelectorAll("[data-jdel]").forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.jdel;
+            const res = await fetch("/api/journal/delete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id }),
+            });
+            if (res.ok) {
+              const d = await res.json();
+              renderJournal(d.entries || []);
+            }
+          };
+        });
+      }
+
+      async function loadJournal() {
+        try {
+          const res = await fetch("/api/journal");
+          if (!res.ok) return;
+          const d = await res.json();
+          renderJournal(d.entries || []);
+        } catch {}
+      }
+
+      function openJournal() {
+        closeMenu();
+        document.getElementById("jrnPair").value = state.pair || "EUR/USD";
+        document.getElementById("jrnTf").value = (state.tf === "1h" || state.tf === "4h") ? state.tf : "4h";
+        document.getElementById("jrnDir").value = state.activeSetup?.direction === "Short" ? "Short" : "Long";
+        document.getElementById("jrnDate").value = new Date().toISOString().slice(0, 10);
+        jShotB64 = "";
+        jShotStatus.textContent = "No screenshot attached";
+        jModal.hidden = false;
+        loadJournal();
+      }
+
+      document.getElementById("leftMenuJournalBtn").onclick = openJournal;
+      document.getElementById("journalCloseBtn").onclick = () => { jModal.hidden = true; };
+      jModal.addEventListener("click", (e) => { if (e.target === jModal) jModal.hidden = true; });
+      document.getElementById("jrnCaptureBtn").onclick = () => {
+        try {
+          jShotB64 = captureChartImageB64();
+          jShotStatus.textContent = `Screenshot attached (${state.pair} · ${state.tf})`;
+        } catch {
+          jShotStatus.textContent = "Could not capture screenshot";
+        }
+      };
+      jForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("jrnSubmitBtn");
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/journal", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              pair: document.getElementById("jrnPair").value.trim(),
+              tf: document.getElementById("jrnTf").value,
+              direction: document.getElementById("jrnDir").value,
+              outcome: document.getElementById("jrnOutcome").value,
+              entry: document.getElementById("jrnEntry").value.trim(),
+              r_multiple: document.getElementById("jrnR").value.trim(),
+              date: document.getElementById("jrnDate").value,
+              notes: document.getElementById("jrnNotes").value.trim(),
+              image_b64: jShotB64,
+            }),
+          });
+          if (res.ok) {
+            const d = await res.json();
+            renderJournal(d.entries || []);
+            document.getElementById("jrnNotes").value = "";
+            document.getElementById("jrnEntry").value = "";
+            document.getElementById("jrnR").value = "";
+            jShotB64 = "";
+            jShotStatus.textContent = "No screenshot attached";
+          }
+        } finally {
+          btn.disabled = false;
+        }
       };
     })();
   </script>

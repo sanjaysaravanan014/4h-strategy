@@ -35,6 +35,7 @@ DRAWINGS_FILE = ROOT / "data" / "user_drawings.json"
 NEWS_CACHE_FILE = ROOT / "data" / "ff_news_cache.json"
 USERS_FILE = ROOT / "data" / "users.json"
 VOTES_FILE = ROOT / "data" / "community_votes.json"
+JOURNAL_FILE = ROOT / "data" / "journal.json"
 DISCORD_SENT_FILE = ROOT / "data" / "discord_sent.json"
 DISCORD_NEWS_SENT_FILE = ROOT / "data" / "discord_news_sent.json"
 DISCORD_COOLDOWN_SEC = 12 * 3600
@@ -52,6 +53,7 @@ _FLAGGED_LOCK = threading.Lock()
 _DRAWINGS_LOCK = threading.Lock()
 _AUTH_LOCK = threading.Lock()
 _VOTES_LOCK = threading.Lock()
+_JOURNAL_LOCK = threading.Lock()
 _DISCORD_LOCK = threading.Lock()
 
 CACHE_TTL_SEC = 10.0
@@ -994,6 +996,14 @@ class TerminalHandler(BaseHTTPRequestHandler):
             self._send_json({"users": user_list, "google_client_id": _get_google_client_id()})
             return
 
+        if parsed.path == "/api/journal":
+            with _JOURNAL_LOCK:
+                entries = _load_json_file(JOURNAL_FILE, [])
+                if not isinstance(entries, list):
+                    entries = []
+            self._send_json({"entries": entries})
+            return
+
         if parsed.path == "/api/votes":
             qs = urllib.parse.parse_qs(parsed.query)
             key = qs.get("key", [""])[0].strip()
@@ -1190,6 +1200,62 @@ class TerminalHandler(BaseHTTPRequestHandler):
                 with _FLAGGED_LOCK:
                     _save_json_file(fl_path, flagged)
                 self._send_json({"ok": True, "flagged": flagged})
+                return
+
+            if parsed.path == "/api/journal":
+                data = self._read_json()
+                pair = str(data.get("pair") or "").strip().upper()
+                if not pair:
+                    raise ValueError("Pair is required")
+                tf = str(data.get("tf") or "4h").strip()
+                direction = str(data.get("direction") or "Long").strip()
+                if direction not in ("Long", "Short"):
+                    direction = "Long"
+                outcome = str(data.get("outcome") or "Pending").strip()
+                if outcome not in ("Win", "Loss", "Breakeven", "Pending"):
+                    outcome = "Pending"
+                entry_price = str(data.get("entry") or "").strip()
+                r_mult = str(data.get("r_multiple") or "").strip()
+                notes = str(data.get("notes") or "").strip()[:1000]
+                image_b64 = str(data.get("image_b64") or "").strip()
+                if len(image_b64) > 2_000_000:
+                    raise ValueError("Screenshot is too large")
+                trade_date = str(data.get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()
+                # Intentionally anonymous: never store user id, name, or email
+                record = {
+                    "id": secrets.token_hex(8),
+                    "pair": pair,
+                    "tf": tf,
+                    "direction": direction,
+                    "outcome": outcome,
+                    "entry": entry_price,
+                    "r_multiple": r_mult,
+                    "notes": notes,
+                    "date": trade_date,
+                    "image_b64": image_b64,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                }
+                with _JOURNAL_LOCK:
+                    entries = _load_json_file(JOURNAL_FILE, [])
+                    if not isinstance(entries, list):
+                        entries = []
+                    entries.insert(0, record)
+                    _save_json_file(JOURNAL_FILE, entries[:300])
+                self._send_json({"ok": True, "entry": record, "entries": entries[:300]})
+                return
+
+            if parsed.path == "/api/journal/delete":
+                data = self._read_json()
+                entry_id = str(data.get("id") or "").strip()
+                if not entry_id:
+                    raise ValueError("id is required")
+                with _JOURNAL_LOCK:
+                    entries = _load_json_file(JOURNAL_FILE, [])
+                    if not isinstance(entries, list):
+                        entries = []
+                    entries = [e for e in entries if str(e.get("id") or "") != entry_id]
+                    _save_json_file(JOURNAL_FILE, entries)
+                self._send_json({"ok": True, "entries": entries})
                 return
 
             if parsed.path == "/api/drawings":
